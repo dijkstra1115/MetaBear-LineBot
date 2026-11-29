@@ -29,10 +29,13 @@ export async function initRecordWall({ onBuilt }) {
   if (head && st) {
     const day = (d) => d.replaceAll("-", "/");
     const title = el("h3", "record-title");
-    title.append(el("b", st.r >= 0 ? "up" : "down", `${signed(st.r, 2)}R`), document.createTextNode(" · 勝率 "), el("b", null, `${st.winRate}%`));
+    // The numbers stay on one line; the name wraps above them on narrow columns.
+    const numbers = el("span", "record-numbers");
+    numbers.append(el("b", st.r >= 0 ? "up" : "down", `${signed(st.r, 2)}R`), document.createTextNode(" · 勝率 "), el("b", null, `${st.winRate}%`));
+    title.append("四個月實盤挑戰 ", numbers);
     head.append(
       title,
-      el("p", "record-counts", `實盤挑戰 ${day(st.from)}–${day(st.to)} · ${st.trades} 筆：${st.wins} 勝 ${st.losses} 負 ${st.breakeven} 保本（勝率不含保本）`),
+      el("p", "record-counts", `${day(st.from)}–${day(st.to)} · ${st.trades} 筆：${st.wins} 勝 ${st.losses} 負 ${st.breakeven} 保本（勝率不含保本）`),
     );
     head.hidden = false;
   }

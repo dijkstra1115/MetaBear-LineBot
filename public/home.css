@@ -1897,6 +1897,9 @@
   font-weight: 800;
   line-height: 1.2;
 }
+.record-numbers {
+  white-space: nowrap;
+}
 .record-title b {
   font-family: "JetBrains Mono Variable", ui-monospace, monospace;
   font-weight: 700;
