@@ -50,6 +50,16 @@ test("FLOW ARENA links out to the live order flow, alerts and academy", async ()
   for (const href of ["/lab/orderflow/", "/alerts/", "/orderflow/"]) assert.ok(links.includes(`href="${href}"`), href);
 });
 
+test("the homepage leads to the track record from the replay cases, the join steps and the footer", async () => {
+  const html = await readFile("public/index.html", "utf8");
+  for (const [name, block] of [
+    ["cases", /<section[^>]*id="cases"[\s\S]*?<\/section>/],
+    ["start", /<section[^>]*id="start"[\s\S]*?<\/section>/],
+    ["footer", /<footer[\s\S]*?<\/footer>/],
+  ])
+    assert.match(html.match(block)?.[0] ?? "", /href="\/track-record\/"/, name);
+});
+
 test("the homepage's live order-flow section leads to the lab and to /alerts/", async () => {
   const html = await readFile("public/index.html", "utf8");
   const section = html.match(/<section[^>]*id="live"[\s\S]*?<\/section>/)?.[0] ?? "";
