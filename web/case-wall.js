@@ -23,7 +23,8 @@ export function initCaseWall({ motionOff }) {
   if (!wall || !dialog) return;
   const hoverPreview = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-  for (const s of SEGMENTS) {
+  // Three stretches, one per rule, leave half the row to the point group's real trades.
+  for (const s of SEGMENTS.slice(0, 3)) {
     const li = el("li", "case-item");
     li.setAttribute("data-reveal", "");
     const card = el("button", "case-card mb-spot");

@@ -61,7 +61,7 @@ BingX 只提供大約一年的 1 分鐘 K 線，2025-11-20 以前已經拿不到
 - 每筆怎麼重畫寫在 [replays.json](replays.json)（成交方式、實際出場用的目標、套保與手動平倉的時間）。`node scripts/track-record/build-all.mjs [id…]` 建出案例並把重播結果和紀錄比對；65 筆全部一致。
 - 四筆有手寫旁白的案例（11/24 ETH、12/17 ETH、12/30 黃金、03/04 黃金）不在 replays.json，直接改 `public/lab/orderflow/cases/` 裡的腳本。
 - 沒有重畫的 3 筆列在 replays.json 的 `skipped`，頁面上仍會列出群組原文。09/29 ETH 計畫委託沒觸發，改記為沒成交。
-- `node scripts/track-record/build-cards.mjs` 產生 `public/track-record/cards.json`，頁面 `/track-record/` 讀它；`node scripts/track-record/render-list.mjs` 重新產生 [TRADES.md](TRADES.md)。
+- `node scripts/track-record/build-cards.mjs` 產生 `public/track-record/cards.json`，頁面 `/track-record/` 讀它（可用 `?s=gold&m=2026-01` 篩選標的與月份，預設最新月份），同時產生首頁用的 `latest.json`（最新三筆，原樣呈現，停損也放）；`node scripts/track-record/render-list.mjs` 重新產生 [TRADES.md](TRADES.md)。
 - 案例資料共約 20 MB（`public/lab/orderflow/cases/t-*.data.json`），commit 前要決定放 repo 還是 R2。
 
 ## K 線檢查
