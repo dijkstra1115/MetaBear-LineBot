@@ -1,0 +1,60 @@
+// Homepage: the point group's newest trades as they are, stops included, each drawn on its real
+// minutes and linking to its card on /track-record/. Data: /track-record/latest.json from
+// scripts/track-record/build-cards.mjs.
+import { drawTrade, signed, taipei } from "../public/track-record/chart.js";
+
+const NAME = { GOLD: "黃金", BTC: "BTC", ETH: "ETH", SOL: "SOL" };
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+export async function initRecordWall({ onBuilt }) {
+  const wall = document.querySelector("[data-record-wall]");
+  if (!wall) return;
+  let data;
+  try {
+    const res = await fetch("/track-record/latest.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error(String(res.status));
+    data = await res.json();
+  } catch {
+    wall.hidden = true; // the link to the full record below still works
+    return;
+  }
+  const drawn = [];
+  for (const card of data.cards) {
+    const openT = Date.parse(card.posted.replace(/\+08:00$/, ":00+08:00"));
+    const r = card.exit?.r ?? 0;
+    const result = card.exit ? `${card.exit.label} ${signed(r, 2)}R` : "持倉中";
+    const name = `${NAME[card.symbol] ?? card.symbol} ${card.side === "long" ? "做多" : "做空"}`;
+    const li = el("li", "record-item");
+    li.setAttribute("data-reveal", "");
+    const link = el("a", "record-card mb-spot");
+    link.href = `/track-record/?m=${card.posted.slice(0, 7)}#${card.id}`;
+    link.setAttribute("aria-label", `${taipei(openT)} ${name}，${result}，看這筆的完整紀錄`);
+    const canvas = el("canvas", "record-chart");
+    canvas.setAttribute("aria-hidden", "true");
+    const body = el("span", "record-body");
+    body.append(
+      el("span", "case-meta mb-mono", taipei(openT).slice(5)),
+      el("strong", "case-tag", name),
+      el("b", `record-result ${r > 0 ? "win" : r < 0 ? "loss" : "even"}`, result),
+      el("span", "record-logic", card.logic ? `開單邏輯：${card.logic}` : "當時沒有留下開單說明"),
+    );
+    link.append(canvas, body);
+    li.append(link);
+    wall.append(li);
+    drawn.push([canvas, card]);
+  }
+  const redraw = () => drawn.forEach(([canvas, card]) => canvas.clientWidth && drawTrade(canvas, card, { compact: true }));
+  redraw();
+  let pending = 0;
+  window.addEventListener("resize", () => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(redraw);
+  });
+  document.fonts?.ready.then(redraw);
+  onBuilt?.(wall);
+}

@@ -1,218 +1,20 @@
 // 實盤交易紀錄: one card per trade from cards.json (scripts/track-record/build-cards.mjs). Each card
 // draws the trade on the real minutes around it and shows the point-group messages and the logic.
 
-const MINUTE = 60_000;
-const C = { bg: "#05090f", grid: "rgba(120,160,190,0.08)", text: "#c4d0d6", dim: "#73899c", up: "#78e1d5", down: "#f09a5a", gold: "#e8bd7d", white: "#edf2ed" };
+import { drawTrade, fmt, signed, taipei } from "./chart.js";
+
 const SIDE = { long: "多", short: "空" };
 const MATCH = { direct: "", likely: "，沒有點名，依時間與內容推定是這筆" };
 const SOURCE = { Binance: "Binance 永續合約逐筆成交", BingX: "BingX 下單合約的 1 分鐘 K 線" };
 const NAME = { GOLD: "黃金", BTC: "BTC", ETH: "ETH", SOL: "SOL" };
 
-const taipei = (t, withDate = true) => {
-  const d = new Date(t + 8 * 3_600_000).toISOString();
-  return withDate ? `${d.slice(0, 4)}/${d.slice(5, 7)}/${d.slice(8, 10)} ${d.slice(11, 16)}` : d.slice(11, 16);
-};
 const at = (iso) => Date.parse(iso.replace(/\+08:00$/, ":00+08:00"));
-const fmt = (p) => p.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const signed = (v, d) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(d)}`;
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) k === "class" ? (n.className = v) : n.setAttribute(k, v);
   for (const k of kids) n.append(k);
   return n;
 };
-
-/** Minute bars → bars of `step` minutes. */
-function group(bars, step) {
-  if (step === 1) return bars;
-  const out = new Map();
-  for (const [t, o, h, l, c] of bars) {
-    const k = Math.floor(t / (step * MINUTE)) * step * MINUTE;
-    const b = out.get(k);
-    if (!b) out.set(k, [k, o, h, l, c]);
-    else (b[2] = Math.max(b[2], h)), (b[3] = Math.min(b[3], l)), (b[4] = c);
-  }
-  return [...out.values()];
-}
-
-function draw(canvas, card) {
-  const dpr = window.devicePixelRatio || 1;
-  const W = canvas.clientWidth;
-  const H = canvas.clientHeight;
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
-  ctx.fillStyle = C.bg;
-  ctx.fillRect(0, 0, W, H);
-  if (!card.bars.length) return;
-  const step = card.bars.length > 160 ? 5 : 1;
-  const bars = group(card.bars, step);
-  const axisW = 64;
-  const plotW = W - axisW;
-  const top = 12;
-  const bottom = H - 22;
-  const target = card.legs.at(-1).target;
-  const prices = [...bars.flatMap((b) => [b[2], b[3]]), card.entry, card.stop, card.legs[0].target, target];
-  let lo = Math.min(...prices);
-  let hi = Math.max(...prices);
-  const pad = (hi - lo) * 0.06;
-  lo -= pad;
-  hi += pad;
-  const y = (p) => top + ((hi - p) / (hi - lo)) * (bottom - top);
-  const t0 = bars[0][0];
-  const slot = plotW / (bars.length + 2);
-  const x = (t) => (((t - t0) / (step * MINUTE)) + 0.5) * slot;
-
-  // Grid and price axis.
-  ctx.font = "11px 'JetBrains Mono Variable', ui-monospace, monospace";
-  ctx.textBaseline = "middle";
-  const tick = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => (hi - lo) / s <= 6) ?? 1000;
-  for (let p = Math.ceil(lo / tick) * tick; p <= hi; p += tick) {
-    ctx.strokeStyle = C.grid;
-    ctx.beginPath();
-    ctx.moveTo(0, Math.round(y(p)) + 0.5);
-    ctx.lineTo(plotW, Math.round(y(p)) + 0.5);
-    ctx.stroke();
-    ctx.fillStyle = C.dim;
-    ctx.fillText(fmt(p), plotW + 8, y(p));
-  }
-  ctx.textBaseline = "alphabetic";
-  // Time labels every ~90 px, skipping one that would run into the previous label.
-  const every = Math.max(1, Math.ceil(90 / slot));
-  let lastX = -Infinity;
-  bars.forEach((b, i) => {
-    const lx = x(b[0]) - 16;
-    if (i % every || lx < 0 || lx > plotW - 34 || lx < lastX + 44) return;
-    ctx.fillStyle = C.dim;
-    ctx.fillText(taipei(b[0], false), lx, H - 6);
-    lastX = lx;
-  });
-
-  // Position box: profit zone to the final target, risk zone to the first stop, entry to exit.
-  const x0 = x(card.openT);
-  const x1 = card.exit ? x(card.exit.t) : plotW;
-  ctx.fillStyle = "rgba(120,225,213,0.13)";
-  ctx.fillRect(x0, Math.min(y(card.entry), y(target)), x1 - x0, Math.abs(y(target) - y(card.entry)));
-  ctx.fillStyle = "rgba(240,154,90,0.13)";
-  ctx.fillRect(x0, Math.min(y(card.entry), y(card.stop)), x1 - x0, Math.abs(y(card.stop) - y(card.entry)));
-  const level = (p, color, dash) => {
-    ctx.strokeStyle = color;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
-    ctx.moveTo(x0, Math.round(y(p)) + 0.5);
-    ctx.lineTo(plotW, Math.round(y(p)) + 0.5);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  };
-  level(card.entry, C.white, []);
-  level(card.stop, C.down, [5, 4]);
-  level(target, C.up, [5, 4]);
-
-  // Zones up to the entry: for trades with no logic the order blocks and FVGs the entry sat in
-  // (事後分析); for trades with logic the zones and swept levels that logic names.
-  const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h" };
-  const KIND = { ob: "OB", fvg: "FVG", ifvg: "iFVG" };
-  ctx.font = "10.5px 'JetBrains Mono Variable', ui-monospace, monospace";
-  const zones = (card.analysis ?? card.marks)?.zones ?? [];
-  // Labels step right, then down, past the ones already placed, and stay left of the entry.
-  const placed = [];
-  const label = (text, x1, y1, color) => {
-    const w = ctx.measureText(text).width;
-    const x2 = Math.max(2, Math.min(x1, x0 - w - 4));
-    const r = { x: x2, y: y1, w, h: 12 };
-    const hit = () => placed.some((p) => r.x < p.x + p.w + 6 && p.x < r.x + r.w + 6 && r.y < p.y + p.h && p.y < r.y + r.h);
-    for (let n = 0; n < 12 && hit(); n++) {
-      if (r.x + 2 * w + 10 < x0) r.x += w + 8;
-      else (r.x = x2), (r.y += 13);
-    }
-    placed.push(r);
-    ctx.fillStyle = color;
-    ctx.fillText(text, r.x, r.y + 10);
-  };
-  for (const z of zones.filter((z) => z.kind !== "sweep")) {
-    const zx = Math.max(0, x(z.t));
-    const ya = Math.max(top, y(z.hi));
-    const yb = Math.min(bottom, y(z.lo));
-    if (yb <= ya || zx >= x0) continue;
-    ctx.fillStyle = "rgba(232,189,125,0.10)";
-    ctx.fillRect(zx, ya, x0 - zx, yb - ya);
-    ctx.strokeStyle = "rgba(232,189,125,0.45)";
-    ctx.setLineDash([3, 3]);
-    ctx.strokeRect(Math.round(zx) + 0.5, Math.round(ya) + 0.5, Math.round(x0 - zx), Math.round(yb - ya));
-    ctx.setLineDash([]);
-    label(`${TF[z.tf]} ${KIND[z.kind]}`, zx + 4, ya + 1, C.gold);
-  }
-  // Swept levels: from the high or low to the bar that took it.
-  for (const s of zones.filter((z) => z.kind === "sweep")) {
-    const sx = Math.max(0, x(s.t));
-    const ex = Math.min(x0, x(s.t1) + slot);
-    const sy = Math.round(y(s.level)) + 0.5;
-    if (ex <= sx || sy < top || sy > bottom) continue;
-    ctx.strokeStyle = "rgba(237,242,237,0.6)";
-    ctx.setLineDash([2, 3]);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(ex, sy);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const low = card.side === "long";
-    label(`${TF[s.tf]} ${s.eq ? (low ? "EQL" : "EQH") : low ? "掃低" : "掃高"}`, sx + 4, sy + (low ? 3 : -15), C.text);
-  }
-
-  // Candles.
-  const bw = Math.max(1, Math.min(9, slot * 0.62));
-  for (const [t, o, h, l, c] of bars) {
-    const cx = Math.round(x(t)) + 0.5;
-    ctx.strokeStyle = ctx.fillStyle = c >= o ? C.up : C.down;
-    ctx.beginPath();
-    ctx.moveTo(cx, y(h));
-    ctx.lineTo(cx, y(l));
-    ctx.stroke();
-    const yo = y(Math.max(o, c));
-    ctx.fillRect(cx - bw / 2, yo, bw, Math.max(1, y(Math.min(o, c)) - yo));
-  }
-
-  // Axis tags for the three levels.
-  const tag = (p, text, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(plotW, y(p) - 9, axisW, 18);
-    ctx.fillStyle = C.bg;
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, plotW + 6, y(p));
-    ctx.textBaseline = "alphabetic";
-  };
-  tag(target, fmt(target), C.up);
-  tag(card.stop, fmt(card.stop), C.down);
-  tag(card.entry, fmt(card.entry), C.white);
-
-  // Entry, partial closes and the exit.
-  const dot = (t, p, color, r = 4.5) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x(t), y(p), r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = C.bg;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.lineWidth = 1;
-  };
-  dot(card.openT, card.entry, C.white);
-  for (const f of card.fills.slice(0, -1)) dot(f.t, f.price, C.gold, 4);
-  if (card.exit) {
-    const color = card.exit.r > 0 ? C.up : card.exit.r < 0 ? C.down : C.white;
-    dot(card.exit.t, card.exit.price, color, 5.5);
-    const text = `${card.exit.label} ${signed(card.exit.r, 1)}R`;
-    ctx.font = "600 12px 'Noto Sans TC Variable', system-ui, sans-serif";
-    const w = ctx.measureText(text).width + 12;
-    const lx = Math.min(plotW - w - 4, x(card.exit.t) + 10);
-    const ly = y(card.exit.price) + (card.exit.r < 0 === (card.side === "long") ? 14 : -30);
-    ctx.fillStyle = color;
-    ctx.fillRect(lx, ly, w, 20);
-    ctx.fillStyle = C.bg;
-    ctx.fillText(text, lx + 6, ly + 14);
-  }
-}
 
 function render(card) {
   const posted = at(card.posted);
@@ -308,13 +110,79 @@ function renderSkipped(list) {
     .map((t) =>
       el(
         "li",
-        {},
+        { "data-s": t.symbol, "data-m": t.posted?.slice(0, 7) ?? "" },
         el("b", {}, `${t.posted ? taipei(at(t.posted)) : "時間不明"} ${NAME[t.symbol] ?? t.symbol} ${t.side === "long" ? "做多" : "做空"} · ${RESULT[t.result] ?? "結果不明"}`),
         el("span", { class: "tr-why" }, `沒有重畫：${t.reason}`),
         el("ol", { class: "tr-feed" }, ...t.timeline.map((m) => el("li", {}, el("time", {}, taipei(at(m.t), false)), el("span", {}, m.text)))),
       ),
     );
   return el("section", { class: "tr-card tr-skipped" }, el("header", { class: "tr-head" }, el("span", { class: "tr-title" }, "沒有圖的交易")), el("ul", {}, ...items));
+}
+
+const SYMBOLS = ["GOLD", "BTC", "ETH", "SOL"];
+const monthOf = (iso) => iso.slice(0, 7);
+const monthName = (m) => `${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`;
+
+/**
+ * Symbol and month chips. The page opens on the newest month; ?s=gold&m=2026-01 picks others (m=all
+ * is every month), and #<card id> opens that card's month.
+ */
+function filters(cards, onChange) {
+  const symbols = [...SYMBOLS.filter((x) => cards.some((c) => c.symbol === x)), ...new Set(cards.map((c) => c.symbol).filter((x) => !SYMBOLS.includes(x)))];
+  const months = [...new Set(cards.map((c) => monthOf(c.posted)))].sort().reverse();
+  const q = new URLSearchParams(location.search);
+  const state = { s: "all", m: months[0] };
+  const askedS = q.get("s")?.toUpperCase();
+  if (symbols.includes(askedS)) state.s = askedS;
+  const askedM = q.get("m");
+  if (askedM === "all" || months.includes(askedM)) state.m = askedM;
+  const linked = cards.find((c) => c.id === decodeURIComponent(location.hash.slice(1)));
+  if (linked) {
+    if (state.s !== linked.symbol) state.s = "all";
+    if (state.m !== "all") state.m = monthOf(linked.posted);
+  }
+  const has = (sym, m) => cards.some((c) => (sym === "all" || c.symbol === sym) && (m === "all" || monthOf(c.posted) === m));
+
+  const chips = [];
+  const chip = (label, key, value) => {
+    const count = el("small", {});
+    const b = el("button", { type: "button", class: "tr-chip" }, label, count);
+    b.addEventListener("click", () => {
+      state[key] = value;
+      // A symbol with no trades in the chosen month jumps to its newest month.
+      if (key === "s" && !has(value, state.m)) state.m = months.find((m) => has(value, m));
+      update(true);
+    });
+    chips.push({ b, count, key, value });
+    return b;
+  };
+  const row = (label, ...items) => el("div", { class: "tr-filter-row" }, el("span", { class: "tr-filter-label" }, label), el("div", { class: "tr-chips" }, ...items));
+  const summary = el("p", { class: "tr-count", "aria-live": "polite" });
+  const bar = el(
+    "nav",
+    { class: "tr-filters", "aria-label": "篩選交易" },
+    row("標的", chip("全部", "s", "all"), ...symbols.map((x) => chip(NAME[x] ?? x, "s", x))),
+    row("月份", chip("全部", "m", "all"), ...months.map((m) => chip(`${m.slice(0, 4)}/${m.slice(5)}`, "m", m))),
+    summary,
+  );
+
+  function update(byUser) {
+    for (const c of chips) {
+      const n = cards.filter((x) => (c.key === "s" ? c.value === "all" || x.symbol === c.value : state.s === "all" || x.symbol === state.s) && (c.key === "m" ? c.value === "all" || monthOf(x.posted) === c.value : true)).length;
+      c.count.textContent = String(n);
+      c.b.setAttribute("aria-pressed", String(state[c.key] === c.value));
+      c.b.disabled = c.key === "m" && n === 0;
+    }
+    const shown = onChange(state);
+    summary.textContent = `${state.s === "all" ? "全部標的" : (NAME[state.s] ?? state.s)} · ${state.m === "all" ? "全部月份" : monthName(state.m)}：${shown} 筆`;
+    if (!byUser) return;
+    const p = new URLSearchParams();
+    if (state.s !== "all") p.set("s", state.s.toLowerCase());
+    if (state.m !== months[0]) p.set("m", state.m);
+    const query = p.toString();
+    history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}`);
+  }
+  return { bar, update, linked };
 }
 
 const box = document.getElementById("cards");
@@ -329,15 +197,49 @@ try {
       el("p", { class: "tr-small" }, `沒有留下開單說明的單附「事後分析」：用 LuxAlgo Smart Money Concepts 比對進場價落在哪些訂單塊或 FVG。先拿 ${validation.trades ?? ""} 筆有寫下開單邏輯的單驗證，程式找到其中提到的 ${ob.labelled} 個訂單塊中的 ${ob.found} 個；隨機挑的時間點也有約 ${Math.round(ob.baseRate * 100)}% 會落在訂單塊內，所以「符合」不等於當時就是這個理由。`),
     );
   }
-  const drawn = [];
-  for (const card of cards.sort((a, b) => b.posted.localeCompare(a.posted))) {
+  cards.sort((a, b) => b.posted.localeCompare(a.posted));
+  // Every card is built once under its month's heading; the filters only hide and show them.
+  const items = [];
+  const headings = new Map();
+  for (const card of cards) {
+    const m = monthOf(card.posted);
+    if (!headings.has(m)) {
+      const h = el("h2", { class: "tr-month" }, monthName(m));
+      headings.set(m, h);
+      box.append(h);
+    }
     const { article, canvas } = render(card);
     box.append(article);
-    drawn.push([canvas, card]);
+    items.push({ article, canvas, card, m });
   }
-  if (skipped.length) box.append(renderSkipped(skipped));
-  const redraw = () => drawn.forEach(([canvas, card]) => draw(canvas, card));
-  redraw();
+  const skippedBox = skipped.length ? renderSkipped(skipped) : null;
+  if (skippedBox) box.append(skippedBox);
+
+  // Only cards on screen are drawn; hidden ones have no size.
+  const redraw = () => items.forEach(({ canvas, card }) => canvas.clientWidth && drawTrade(canvas, card));
+  const { bar, update, linked } = filters(cards, (state) => {
+    const fits = (sym, m) => (state.s === "all" || sym.split("+").includes(state.s)) && (state.m === "all" || m === state.m);
+    const months = new Set();
+    let shown = 0;
+    for (const it of items) {
+      it.article.hidden = !fits(it.card.symbol, it.m);
+      if (!it.article.hidden) shown++, months.add(it.m);
+    }
+    for (const [m, h] of headings) h.hidden = !months.has(m);
+    if (skippedBox) {
+      let any = false;
+      for (const li of skippedBox.querySelectorAll("li[data-m]")) {
+        li.hidden = !fits(li.dataset.s, li.dataset.m);
+        any ||= !li.hidden;
+      }
+      skippedBox.hidden = !any;
+    }
+    redraw();
+    return shown;
+  });
+  box.before(bar);
+  update(false);
+  if (linked) document.getElementById(linked.id)?.scrollIntoView();
   let pending = 0;
   window.addEventListener("resize", () => {
     cancelAnimationFrame(pending);

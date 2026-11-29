@@ -126,4 +126,11 @@ const skipped = Object.entries(reasons).map(([id, reason]) => {
 const dir = new URL("public/track-record/", root);
 await mkdir(dir, { recursive: true });
 await writeFile(new URL("cards.json", dir), JSON.stringify({ cards, skipped, setupValidation: setups.validation ? { ...setups.validation, trades: setups.validatedTrades } : null }));
+// The homepage shows the newest trades as they are, stops included: only what its small charts
+// and captions need, so it does not load the whole record.
+const latest = [...cards]
+  .sort((a, b) => b.posted.localeCompare(a.posted))
+  .slice(0, 3)
+  .map(({ id, symbol, side, posted, entry, stop, openT, legs, fills, exit, logic, bars }) => ({ id, symbol, side, posted, entry, stop, openT, legs, fills, exit, logic: logic[0]?.text ?? null, bars }));
+await writeFile(new URL("latest.json", dir), JSON.stringify({ total: cards.length, cards: latest }));
 for (const c of cards) console.log(c.id, c.exit?.label, c.exit?.r, `${c.bars.length} bars`, c.facts.length ? `${c.facts.length} facts` : `${c.logic.length} logic`);

@@ -3,6 +3,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { initAll, initReveal, motionOff } from "../public/mb.js";
 import { initCaseWall } from "./case-wall.js";
 import { initLiveFilm } from "./live-film.js";
+import { initRecordWall } from "./record-wall.js";
 import { markets } from "./market-data.js";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -15,6 +16,7 @@ initAll();
 initCaseWall({ motionOff });
 initLiveFilm({ motionOff });
 initReveal($("[data-case-wall]") ?? undefined);
+initRecordWall({ onBuilt: (wall) => initReveal(wall) });
 
 // ---------------- motion preference ----------------
 const listeners = new Set();
