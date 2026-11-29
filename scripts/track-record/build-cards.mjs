@@ -4,7 +4,8 @@
 // engine settles it, and, for trades with no logic on record, 盤面紀錄: facts read from the data
 // (ranges, volume spikes, how the exit happened), never a reason for the trade, and 事後分析: the
 // order blocks and FVGs the entry sat in (data/track-record/setup-analysis.json, from
-// analyze-setups.mjs).
+// analyze-setups.mjs). Trades with logic get `marks`: the zones and levels that logic names,
+// redrawn by the same rules.
 //
 //   node scripts/track-record/build-cards.mjs
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
@@ -110,6 +111,7 @@ for (const file of (await readdir(casesDir)).filter((f) => /^t-.*\.json$/.test(f
     logic: logic.map(({ t, match, text }) => ({ t, match, text })),
     facts: logic.length ? [] : factsOf(rows, p),
     analysis: logic.length ? null : (setups.trades[trade.id] ?? null),
+    marks: logic.length ? (setups.logic?.[trade.id] ?? null) : null,
     notes: script.notes ?? [],
     // Minutes for the card's chart: an hour before the entry to 20 minutes after the exit.
     bars: rows.filter((r) => r[0] >= p.openT - 60 * MINUTE && r[0] <= (exit?.t ?? raw.end) + 20 * MINUTE).map((r) => r.slice(0, 5)),

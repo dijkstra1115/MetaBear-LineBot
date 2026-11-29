@@ -109,23 +109,56 @@ function draw(canvas, card) {
   level(card.stop, C.down, [5, 4]);
   level(target, C.up, [5, 4]);
 
-  // 事後分析 zones: the order blocks and FVGs the entry sat in, up to the entry.
+  // Zones up to the entry: for trades with no logic the order blocks and FVGs the entry sat in
+  // (事後分析); for trades with logic the zones and swept levels that logic names.
   const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h" };
+  const KIND = { ob: "OB", fvg: "FVG", ifvg: "iFVG" };
   ctx.font = "10.5px 'JetBrains Mono Variable', ui-monospace, monospace";
-  (card.analysis?.zones ?? []).forEach((z, i) => {
+  const zones = (card.analysis ?? card.marks)?.zones ?? [];
+  // Labels step right, then down, past the ones already placed, and stay left of the entry.
+  const placed = [];
+  const label = (text, x1, y1, color) => {
+    const w = ctx.measureText(text).width;
+    const x2 = Math.max(2, Math.min(x1, x0 - w - 4));
+    const r = { x: x2, y: y1, w, h: 12 };
+    const hit = () => placed.some((p) => r.x < p.x + p.w + 6 && p.x < r.x + r.w + 6 && r.y < p.y + p.h && p.y < r.y + r.h);
+    for (let n = 0; n < 12 && hit(); n++) {
+      if (r.x + 2 * w + 10 < x0) r.x += w + 8;
+      else (r.x = x2), (r.y += 13);
+    }
+    placed.push(r);
+    ctx.fillStyle = color;
+    ctx.fillText(text, r.x, r.y + 10);
+  };
+  for (const z of zones.filter((z) => z.kind !== "sweep")) {
     const zx = Math.max(0, x(z.t));
     const ya = Math.max(top, y(z.hi));
     const yb = Math.min(bottom, y(z.lo));
-    if (yb <= ya || zx >= x0) return;
+    if (yb <= ya || zx >= x0) continue;
     ctx.fillStyle = "rgba(232,189,125,0.10)";
     ctx.fillRect(zx, ya, x0 - zx, yb - ya);
     ctx.strokeStyle = "rgba(232,189,125,0.45)";
     ctx.setLineDash([3, 3]);
     ctx.strokeRect(Math.round(zx) + 0.5, Math.round(ya) + 0.5, Math.round(x0 - zx), Math.round(yb - ya));
     ctx.setLineDash([]);
-    ctx.fillStyle = C.gold;
-    ctx.fillText(`${TF[z.tf]} ${z.kind === "ob" ? "OB" : "FVG"}`, zx + 4 + i * 52, ya + 11);
-  });
+    label(`${TF[z.tf]} ${KIND[z.kind]}`, zx + 4, ya + 1, C.gold);
+  }
+  // Swept levels: from the high or low to the bar that took it.
+  for (const s of zones.filter((z) => z.kind === "sweep")) {
+    const sx = Math.max(0, x(s.t));
+    const ex = Math.min(x0, x(s.t1) + slot);
+    const sy = Math.round(y(s.level)) + 0.5;
+    if (ex <= sx || sy < top || sy > bottom) continue;
+    ctx.strokeStyle = "rgba(237,242,237,0.6)";
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, sy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const low = card.side === "long";
+    label(`${TF[s.tf]} ${s.eq ? (low ? "EQL" : "EQH") : low ? "掃低" : "掃高"}`, sx + 4, sy + (low ? 3 : -15), C.text);
+  }
 
   // Candles.
   const bw = Math.max(1, Math.min(9, slot * 0.62));
@@ -219,6 +252,7 @@ function render(card) {
         const when = lt > posted ? `開單後 ${taipei(lt)} 補充` : `${taipei(lt)} 開單前`;
         return el("blockquote", { class: "tr-quote" }, el("span", { class: "tr-meta" }, `${when}${MATCH[l.match] ?? ""}`), l.text);
       }),
+      ...(card.marks?.lines.length ? [el("div", { class: "tr-facts" }, ...marksOf(card))] : []),
     );
   } else {
     logic = el(
@@ -250,6 +284,18 @@ function analysisOf(card) {
     out.push(el("ul", {}, el("li", {}, `程式沒有比對到訂單塊或 FVG。這不代表當時沒有理由${ob ? `：在寫下開單邏輯的單裡，程式只找到 ${ob.labelled} 個訂單塊中的 ${ob.found} 個` : ""}。`)));
   }
   if (a.historyDays < 5) out.push(el("p", {}, `這筆只取得進場前 ${a.historyDays} 天的 K 線，大時區的結構可能和當時圖上看到的不同。`));
+  return out;
+}
+
+/** The zones and levels the recorded logic names, as the same rules redraw them on the chart. */
+function marksOf(card) {
+  const m = card.marks;
+  const out = [
+    el("h4", {}, "圖上標示"),
+    el("p", {}, "依上面開單邏輯提到的訂單塊、FVG 和被獵取的價位，用 LuxAlgo Smart Money Concepts（預設設定）在真實數據上重畫。程式找不到的照實寫出，可能和當時圖上看到的略有不同。"),
+    el("ul", {}, ...m.lines.map((l) => el("li", {}, l))),
+  ];
+  if (m.historyDays < 5) out.push(el("p", {}, `這筆只取得進場前 ${m.historyDays} 天的 K 線，大時區的結構可能和當時圖上看到的不同。`));
   return out;
 }
 

@@ -86,6 +86,11 @@ node scripts/track-record/build-cards.mjs        # again, to put the analysis on
   at the entries are used on cards (order blocks, order blocks on two or more timeframes, FVGs).
   Sweeps and EQH/EQL fired about as often at random minutes, so they are not shown.
 - The page quotes the validation numbers, including the base rate, so a match is not read as proof.
+- Cards with a recorded logic get 圖上標示 instead: the `draw` list of each label
+  (`ob@5`, `fvg@15`, `ifvg@5`, `sweep@1`, `ob@5x3`…) names what the logic mentions, and
+  `analyze-setups.mjs` redraws it with the same rules: zones holding the entry, else the nearest
+  between entry and stop, swept levels as lines. What the rules do not find is written as not
+  found. Here sweeps are drawn, because the logic itself names them.
 - History: 12 days of 1m bars before each entry (ATR(200) and the 50-bar swing structure on 1h).
   Binance klines are fetched and cached in `.cache/orderflow/`; BingX gold and ETH days were
   saved with `fetch-bingx.mjs --before 288 --only GOLD|ETH` and cannot be fetched again once

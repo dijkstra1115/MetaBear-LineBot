@@ -85,7 +85,7 @@ function sweep(tf, bars, smc, k, partial, dir, entry, risk, atr) {
     if (!best || j > best.j || (j === best.j && p.from === "eq")) best = { ...p, j };
   }
   if (!best) return [];
-  return [{ kind: "sweep", tf, t: bars[best.j].t, level: best.level, extreme: dir > 0 ? bar(best.j).l : bar(best.j).h, eq: best.from === "eq", from: best.from }];
+  return [{ kind: "sweep", tf, t: bars[best.j].t, pivotT: bars[best.idx].t, level: best.level, extreme: dir > 0 ? bar(best.j).l : bar(best.j).h, eq: best.from === "eq", from: best.from }];
 }
 
 // Absorption: in the last 20 minutes a minute with spike× the median volume of the 3 h before,
@@ -137,6 +137,42 @@ export function setupsAt(prep, { side, entry, stop, at }) {
 }
 
 export const detectSetups = (m1, q) => setupsAt(prepareSetups(m1, [q.at]), q);
+
+/**
+ * The zones of one kind on one timeframe that a trade could have leaned on: from the snapshot
+ * before the entry bar, those overlapping the span from the stop to the entry, nearest the entry
+ * first (`dist` in price, 0 inside). Kinds: ob (order block of the trade's bias), fvg (live or,
+ * with `filled`, traded into in the last bars: 回補), ifvg (an opposite-bias FVG price closed
+ * through, now retested from the other side).
+ */
+export function zonesAt(prep, { side, entry, stop, at }, kind, tf) {
+  const { bars, smc } = prep.tfs[tf];
+  const k = barAt(bars, Math.floor(at / MIN) * MIN);
+  const snap = smc.snapshots.get(k);
+  if (!snap) return [];
+  const dir = side === "long" ? 1 : -1;
+  const box = (z, extra) => ({ kind, tf, t: z.t, lo: Math.min(z.lo ?? z.top, z.hi ?? z.bottom), hi: Math.max(z.lo ?? z.top, z.hi ?? z.bottom), ...extra });
+  // A gap is inverted once a close lands beyond its far edge, between its removal and the entry bar.
+  const closedThrough = (f) => {
+    const far = f.bias > 0 ? Math.min(f.top, f.bottom) : Math.max(f.top, f.bottom);
+    for (let j = f.goneAt; j < k; j++) if (f.bias > 0 ? bars[j].c < far : bars[j].c > far) return true;
+    return false;
+  };
+  let list = [];
+  if (kind === "ob") list = snap.obs.filter((o) => o.bias === dir).map((o) => box(o));
+  else if (kind === "fvg")
+    list = [
+      ...snap.fvgs.filter((f) => f.bias === dir).map((f) => box(f)),
+      ...snap.filled.filter((f) => f.bias === dir && !closedThrough(f)).map((f) => box(f, { filled: true })),
+    ];
+  else if (kind === "ifvg") list = snap.filled.filter((f) => f.bias === -dir && closedThrough(f)).map((f) => box(f));
+  const lo = Math.min(entry, stop);
+  const hi = Math.max(entry, stop);
+  return list
+    .filter((z) => z.hi >= lo && z.lo <= hi)
+    .map((z) => ({ ...z, dist: entry < z.lo ? z.lo - entry : entry > z.hi ? entry - z.hi : 0 }))
+    .sort((a, b) => a.dist - b.dist || (a.filled ? 1 : 0) - (b.filled ? 1 : 0));
+}
 
 /** The label tags a set of findings supports. */
 export function tagsOf(found) {

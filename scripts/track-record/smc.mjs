@@ -35,11 +35,14 @@ function atrSeries(bars, len = 200) {
   return out;
 }
 
+const FILLED_BARS = 40; // how long a removed FVG stays in snapshots: a 回補 or iFVG retest comes soon after
+
 const newPivot = () => ({ cur: NaN, crossed: false, idx: -1, seen: NaN });
 
 /**
  * Runs the indicator over `bars` ({t,o,h,l,c}). For every bar index in `checkpoints` it records
- * what was on the chart before that bar opened: the drawn order blocks, the live FVGs and ATR.
+ * what was on the chart before that bar opened: the drawn order blocks, the live FVGs, the FVGs
+ * removed in the last FILLED_BARS bars (`filled`, with `goneAt`) and ATR.
  * Also returns every pivot ({kind: internal|swing|eq, side: high|low, level, idx, at}) and every
  * EQH/EQL ({side, level, prev, idx, prevIdx, at}); `at` is the bar on which each was confirmed.
  */
@@ -54,6 +57,7 @@ export function runSmc(bars, checkpoints = new Set(), opts = {}) {
   const trend = { internal: 0, swing: 0 };
   const obs = { internal: [], swing: [] };
   let fvgs = [];
+  let filled = [];
   let cumDelta = 0;
   const pivots = [];
   const eqs = [];
@@ -132,6 +136,7 @@ export function runSmc(bars, checkpoints = new Set(), opts = {}) {
       snapshots.set(i, {
         obs: [...obs.internal.slice(0, o.obShown), ...(o.swingObs ? obs.swing.slice(0, o.obShown) : [])],
         fvgs: fvgs.slice(),
+        filled: filled.filter((f) => f.goneAt >= i - FILLED_BARS),
         atr: atr[i - 1],
         trend: { ...trend },
       });
@@ -141,7 +146,13 @@ export function runSmc(bars, checkpoints = new Set(), opts = {}) {
     parsedH[i] = highVol ? b.l : b.h;
     parsedL[i] = highVol ? b.h : b.l;
 
-    fvgs = fvgs.filter((f) => !((f.bias === BULL && b.l < f.bottom) || (f.bias === BEAR && b.h > f.top)));
+    const live = [];
+    for (const f of fvgs) {
+      if ((f.bias === BULL && b.l < f.bottom) || (f.bias === BEAR && b.h > f.top)) filled.unshift({ ...f, goneAt: i });
+      else live.push(f);
+    }
+    fvgs = live;
+    if (filled.length > 200) filled.length = 200;
     structure(o.swingSize, "swing", i);
     structure(o.internalSize, "internal", i);
     structure(o.eqSize, "equal", i);
