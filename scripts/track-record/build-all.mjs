@@ -11,6 +11,7 @@
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { Player, exitLabel, prepare } from "../../public/lab/orderflow/replay.js";
+import { inRecord } from "./published.mjs";
 
 globalThis.performance ??= { now: () => 0 };
 const MINUTE = 60_000;
@@ -123,6 +124,7 @@ for (const spec of replays) {
   if (only.length && !only.includes(spec.id)) continue;
   const trade = byId.get(spec.id);
   if (!trade) throw new Error(`${spec.id}: not in trades.json`);
+  if (!inRecord(trade)) continue; // not in the trading record: not published
   const caseId = `t-${spec.id}`;
   const posted = taipei(trade.posted);
   const open0 = spec.open ? taipei(spec.open) : posted;

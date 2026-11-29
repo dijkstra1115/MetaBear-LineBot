@@ -1881,6 +1881,37 @@
 .cases-split .case-wall {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* The challenge's numbers sit above the trade cards; both rows of cards line up at the bottom. */
+.cases-split {
+  align-items: end;
+}
+.record-head {
+  margin: -4px 0 16px;
+}
+.record-head[hidden] {
+  display: none;
+}
+.record-title {
+  margin: 0;
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.record-title b {
+  font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+  font-weight: 700;
+}
+.record-title b.up {
+  color: var(--teal);
+}
+.record-title b.down {
+  color: var(--red);
+}
+.record-counts {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .cases-sub {
   margin: 0 0 14px;
   color: var(--muted);
@@ -2108,8 +2139,9 @@
   .case-wall {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  /* minmax(0, …): the phone swipe rows must not widen the column past the screen. */
   .cases-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 /* Phones: one swipeable row instead of rows of cards. */

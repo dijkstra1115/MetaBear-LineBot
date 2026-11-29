@@ -102,58 +102,92 @@ function marksOf(card) {
 }
 
 const RESULT = { win: "止盈", loss: "停損", breakeven: "保本", partial: "部分獲利" };
-
-/** Trades with no chart: the group messages and why they could not be redrawn. */
-function renderSkipped(list) {
-  const items = list
-    .sort((a, b) => (b.posted ?? "").localeCompare(a.posted ?? ""))
-    .map((t) =>
-      el(
-        "li",
-        { "data-s": t.symbol, "data-m": t.posted?.slice(0, 7) ?? "" },
-        el("b", {}, `${t.posted ? taipei(at(t.posted)) : "時間不明"} ${NAME[t.symbol] ?? t.symbol} ${t.side === "long" ? "做多" : "做空"} · ${RESULT[t.result] ?? "結果不明"}`),
-        el("span", { class: "tr-why" }, `沒有重畫：${t.reason}`),
-        el("ol", { class: "tr-feed" }, ...t.timeline.map((m) => el("li", {}, el("time", {}, taipei(at(m.t), false)), el("span", {}, m.text)))),
-      ),
-    );
-  return el("section", { class: "tr-card tr-skipped" }, el("header", { class: "tr-head" }, el("span", { class: "tr-title" }, "沒有圖的交易")), el("ul", {}, ...items));
-}
-
+const OUTCOME = { win: "獲利", loss: "虧損", even: "保本" };
+const outcomeOf = (r) => (r > 0 ? "win" : r < 0 ? "loss" : "even");
 const SYMBOLS = ["GOLD", "BTC", "ETH", "SOL"];
 const monthOf = (iso) => iso.slice(0, 7);
 const monthName = (m) => `${m.slice(0, 4)} 年 ${Number(m.slice(5))} 月`;
+const day = (d) => d.replaceAll("-", "/");
+
+/** Trades with no chart: the group messages, why they could not be redrawn, and the result. */
+function renderSkipped(list) {
+  const entries = list
+    .sort((a, b) => (b.posted ?? b.month).localeCompare(a.posted ?? a.month))
+    .map((t) => ({
+      el: el(
+        "li",
+        {},
+        el("b", {}, `${t.posted ? taipei(at(t.posted)) : `${t.month.replace("-", "/")}（時間不明）`} ${NAME[t.symbol] ?? t.symbol} ${t.side === "long" ? "做多" : "做空"} · ${RESULT[t.result] ?? "結果不明"} ${signed(t.r, 2)}R`),
+        el("span", { class: "tr-why" }, `沒有重畫：${t.reason}`),
+        el("ol", { class: "tr-feed" }, ...t.timeline.map((m) => el("li", {}, el("time", {}, taipei(at(m.t), false)), el("span", {}, m.text)))),
+      ),
+      syms: t.symbol.split("+"),
+      month: t.month,
+      outcome: outcomeOf(t.r),
+    }));
+  const section = el("section", { class: "tr-card tr-skipped" }, el("header", { class: "tr-head" }, el("span", { class: "tr-title" }, "沒有圖的交易")), el("ul", {}, ...entries.map((e) => e.el)));
+  return { section, entries };
+}
+
+/** The whole record in one block: every published trade counts, stops and breakevens included. */
+function statsOf(st) {
+  const stat = (value, label, cls = "") => el("div", { class: `tr-stat ${cls}` }, el("b", {}, value), el("small", {}, label));
+  return el(
+    "section",
+    { class: "tr-stats", "aria-label": "實盤挑戰統計" },
+    el("p", { class: "tr-stats-title" }, `實盤挑戰 ${day(st.from)}–${day(st.to)}`),
+    el(
+      "div",
+      { class: "tr-stats-row" },
+      stat(`${signed(st.r, 2)}R`, "合計", st.r > 0 ? "up" : st.r < 0 ? "down" : ""),
+      stat(`${st.winRate}%`, "勝率（不含保本）"),
+      stat(String(st.trades), `筆：${st.wins} 勝 ${st.losses} 負 ${st.breakeven} 保本`),
+    ),
+    el(
+      "p",
+      { class: "tr-small" },
+      `交易紀錄上的每一筆都算進去，停損的也算。R 依每張卡片的進出場計算${st.trades > st.charted ? `；${st.trades - st.charted} 筆沒有圖的單依交易紀錄的進場、停損與出場計算` : ""}。過去績效不代表未來，這是交易紀錄，不是投資建議。`,
+    ),
+  );
+}
+
+// An entry is a card or a trade with no chart: its symbols, month and outcome.
+const VALUE = { s: (e) => e.syms, r: (e) => [e.outcome], m: (e) => [e.month] };
+const fits = (e, state) => Object.keys(VALUE).every((k) => state[k] === "all" || VALUE[k](e).includes(state[k]));
 
 /**
- * Symbol and month chips. The page opens on the newest month; ?s=gold&m=2026-01 picks others (m=all
- * is every month), and #<card id> opens that card's month.
+ * Symbol, result and month chips. The page opens on the newest month; ?s=gold&r=win&m=2026-01 picks
+ * others (m=all is every month), and #<card id> opens that card's month.
  */
-function filters(cards, onChange) {
-  const symbols = [...SYMBOLS.filter((x) => cards.some((c) => c.symbol === x)), ...new Set(cards.map((c) => c.symbol).filter((x) => !SYMBOLS.includes(x)))];
-  const months = [...new Set(cards.map((c) => monthOf(c.posted)))].sort().reverse();
+function filters(entries, linked, onChange) {
+  const all = entries.flatMap((e) => e.syms);
+  const symbols = [...SYMBOLS.filter((x) => all.includes(x)), ...new Set(all.filter((x) => !SYMBOLS.includes(x)))];
+  const months = [...new Set(entries.map((e) => e.month))].sort().reverse();
   const q = new URLSearchParams(location.search);
-  const state = { s: "all", m: months[0] };
+  const state = { s: "all", r: "all", m: months[0] };
   const askedS = q.get("s")?.toUpperCase();
   if (symbols.includes(askedS)) state.s = askedS;
+  if (Object.hasOwn(OUTCOME, q.get("r") ?? "")) state.r = q.get("r");
   const askedM = q.get("m");
   if (askedM === "all" || months.includes(askedM)) state.m = askedM;
-  const linked = cards.find((c) => c.id === decodeURIComponent(location.hash.slice(1)));
   if (linked) {
-    if (state.s !== linked.symbol) state.s = "all";
-    if (state.m !== "all") state.m = monthOf(linked.posted);
+    if (!linked.syms.includes(state.s)) state.s = "all";
+    if (state.r !== linked.outcome) state.r = "all";
+    if (state.m !== "all") state.m = linked.month;
   }
-  const has = (sym, m) => cards.some((c) => (sym === "all" || c.symbol === sym) && (m === "all" || monthOf(c.posted) === m));
+  // Symbol and result chips count every month, since picking one moves to a month that has it.
+  const count = (st, key) => entries.filter((e) => fits(e, key === "m" ? st : { ...st, m: "all" })).length;
 
   const chips = [];
   const chip = (label, key, value) => {
-    const count = el("small", {});
-    const b = el("button", { type: "button", class: "tr-chip" }, label, count);
+    const n = el("small", {});
+    const b = el("button", { type: "button", class: "tr-chip" }, label, n);
     b.addEventListener("click", () => {
       state[key] = value;
-      // A symbol with no trades in the chosen month jumps to its newest month.
-      if (key === "s" && !has(value, state.m)) state.m = months.find((m) => has(value, m));
+      if (key !== "m" && !entries.some((e) => fits(e, state))) state.m = months.find((m) => entries.some((e) => fits(e, { ...state, m }))) ?? "all";
       update(true);
     });
-    chips.push({ b, count, key, value });
+    chips.push({ b, n, key, value });
     return b;
   };
   const row = (label, ...items) => el("div", { class: "tr-filter-row" }, el("span", { class: "tr-filter-label" }, label), el("div", { class: "tr-chips" }, ...items));
@@ -162,34 +196,37 @@ function filters(cards, onChange) {
     "nav",
     { class: "tr-filters", "aria-label": "篩選交易" },
     row("標的", chip("全部", "s", "all"), ...symbols.map((x) => chip(NAME[x] ?? x, "s", x))),
+    row("結果", chip("全部", "r", "all"), ...Object.entries(OUTCOME).map(([k, label]) => chip(label, "r", k))),
     row("月份", chip("全部", "m", "all"), ...months.map((m) => chip(`${m.slice(0, 4)}/${m.slice(5)}`, "m", m))),
     summary,
   );
 
   function update(byUser) {
     for (const c of chips) {
-      const n = cards.filter((x) => (c.key === "s" ? c.value === "all" || x.symbol === c.value : state.s === "all" || x.symbol === state.s) && (c.key === "m" ? c.value === "all" || monthOf(x.posted) === c.value : true)).length;
-      c.count.textContent = String(n);
+      const n = count({ ...state, [c.key]: c.value }, c.key);
+      c.n.textContent = String(n);
       c.b.setAttribute("aria-pressed", String(state[c.key] === c.value));
-      c.b.disabled = c.key === "m" && n === 0;
+      c.b.disabled = n === 0;
     }
     const shown = onChange(state);
-    summary.textContent = `${state.s === "all" ? "全部標的" : (NAME[state.s] ?? state.s)} · ${state.m === "all" ? "全部月份" : monthName(state.m)}：${shown} 筆`;
+    const parts = [state.s === "all" ? "全部標的" : (NAME[state.s] ?? state.s), state.r === "all" ? "全部結果" : OUTCOME[state.r], state.m === "all" ? "全部月份" : monthName(state.m)];
+    summary.textContent = `${parts.join(" · ")}：${shown} 筆`;
     if (!byUser) return;
     const p = new URLSearchParams();
     if (state.s !== "all") p.set("s", state.s.toLowerCase());
+    if (state.r !== "all") p.set("r", state.r);
     if (state.m !== months[0]) p.set("m", state.m);
     const query = p.toString();
     history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}`);
   }
-  return { bar, update, linked };
+  return { bar, update };
 }
 
 const box = document.getElementById("cards");
 try {
   const res = await fetch("/track-record/cards.json", { cache: "no-cache" });
   if (!res.ok) throw new Error(String(res.status));
-  const { cards, skipped = [], setupValidation } = await res.json();
+  const { stats, cards, skipped = [], setupValidation } = await res.json();
   validation = setupValidation;
   const ob = validation?.ob;
   if (ob) {
@@ -199,47 +236,47 @@ try {
   }
   cards.sort((a, b) => b.posted.localeCompare(a.posted));
   // Every card is built once under its month's heading; the filters only hide and show them.
-  const items = [];
+  const entries = [];
   const headings = new Map();
   for (const card of cards) {
-    const m = monthOf(card.posted);
-    if (!headings.has(m)) {
-      const h = el("h2", { class: "tr-month" }, monthName(m));
-      headings.set(m, h);
+    const month = monthOf(card.posted);
+    if (!headings.has(month)) {
+      const h = el("h2", { class: "tr-month" }, monthName(month));
+      headings.set(month, h);
       box.append(h);
     }
     const { article, canvas } = render(card);
     box.append(article);
-    items.push({ article, canvas, card, m });
+    entries.push({ el: article, canvas, card, id: card.id, syms: [card.symbol], month, outcome: outcomeOf(card.exit?.r ?? 0) });
   }
-  const skippedBox = skipped.length ? renderSkipped(skipped) : null;
-  if (skippedBox) box.append(skippedBox);
+  const noChart = skipped.length ? renderSkipped(skipped) : null;
+  if (noChart) {
+    box.append(noChart.section);
+    entries.push(...noChart.entries);
+  }
 
   // Only cards on screen are drawn; hidden ones have no size.
-  const redraw = () => items.forEach(({ canvas, card }) => canvas.clientWidth && drawTrade(canvas, card));
-  const { bar, update, linked } = filters(cards, (state) => {
-    const fits = (sym, m) => (state.s === "all" || sym.split("+").includes(state.s)) && (state.m === "all" || m === state.m);
+  const redraw = () => entries.forEach(({ canvas, card }) => canvas?.clientWidth && drawTrade(canvas, card));
+  const linked = entries.find((e) => e.id && e.id === decodeURIComponent(location.hash.slice(1)));
+  const { bar, update } = filters(entries, linked, (state) => {
     const months = new Set();
     let shown = 0;
-    for (const it of items) {
-      it.article.hidden = !fits(it.card.symbol, it.m);
-      if (!it.article.hidden) shown++, months.add(it.m);
+    for (const e of entries) {
+      e.el.hidden = !fits(e, state);
+      if (!e.el.hidden) {
+        shown++;
+        if (e.canvas) months.add(e.month);
+      }
     }
     for (const [m, h] of headings) h.hidden = !months.has(m);
-    if (skippedBox) {
-      let any = false;
-      for (const li of skippedBox.querySelectorAll("li[data-m]")) {
-        li.hidden = !fits(li.dataset.s, li.dataset.m);
-        any ||= !li.hidden;
-      }
-      skippedBox.hidden = !any;
-    }
+    if (noChart) noChart.section.hidden = noChart.entries.every((e) => e.el.hidden);
     redraw();
     return shown;
   });
+  if (stats) box.before(statsOf(stats));
   box.before(bar);
   update(false);
-  if (linked) document.getElementById(linked.id)?.scrollIntoView();
+  if (linked) linked.el.scrollIntoView();
   let pending = 0;
   window.addEventListener("resize", () => {
     cancelAnimationFrame(pending);

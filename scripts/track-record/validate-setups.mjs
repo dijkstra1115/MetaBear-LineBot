@@ -26,7 +26,7 @@ const rows = [];
 for (const [id, label] of Object.entries(labels)) {
   if (label.skip || !label.tags.length) continue;
   const card = cards.find((c) => c.id === id);
-  if (!card) throw new Error(`${id}: no card`);
+  if (!card) continue; // not published: only trades in the trading record are checked
   const m1 = await loadBars(card.symbol, card.source, card.openT - HISTORY, card.openT + MIN);
   // Base rate: random minutes 2–48 h before the entry, random side, same risk in %.
   const riskPct = Math.abs(card.entry - card.stop) / card.entry;

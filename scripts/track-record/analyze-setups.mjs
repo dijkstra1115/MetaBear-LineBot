@@ -47,7 +47,7 @@ const logic = {};
 for (const [id, label] of Object.entries(labels)) {
   if (!label.draw?.length) continue;
   const card = cards.find((c) => c.id === id);
-  if (!card) throw new Error(`${id}: no card`);
+  if (!card) continue; // not published
   const m1 = await loadBars(card.symbol, card.source, card.openT - HISTORY, card.openT + MIN);
   const prep = prepareSetups(m1, [card.openT]);
   const q = { side: card.side, entry: card.entry, stop: card.stop, at: card.openT };
