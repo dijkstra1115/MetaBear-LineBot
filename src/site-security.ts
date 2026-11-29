@@ -19,6 +19,7 @@ export function siteSecurityHeaders(path: string, origin: string): Headers {
     path === "/orderflow/legacy/classic.html"
   )
     connections.push("wss://stream.bybit.com");
+  if (path === "/live/index.html") connections.push("wss://open-api-swap.bingx.com");
   if (productionAnalytics) connections.push("https://cloudflareinsights.com");
   return new Headers({
     "Content-Security-Policy": `default-src 'self'; script-src ${scriptSources}; style-src 'self'; img-src 'self' data: https://media.metabear.io; media-src 'self' https://media.metabear.io; connect-src ${connections.join(" ")}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`,

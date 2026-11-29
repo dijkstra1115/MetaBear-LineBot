@@ -126,6 +126,39 @@
               </p>
             </div>
           </div>
+          <section id="live-panel" class="panel" hidden>
+            <div class="section-heading">
+              <h2>直播倉位</h2>
+              <a class="quiet" href="/live/" target="_blank" rel="noreferrer">開啟直播畫面 ↗</a>
+            </div>
+            <p class="muted">
+              只顯示在直播畫面（/live/），不會發 LINE。畫面只顯示 R 與價格百分比，不顯示金額與槓桿。一次一筆，平倉後才能開下一筆。
+            </p>
+            <div id="live-current"></div>
+            <form id="live-open" hidden>
+              <label
+                >品項<select name="market" required>
+                  <option value="btc">BTC</option>
+                  <option value="eth">ETH</option>
+                  <option value="xau">黃金</option>
+                  <option value="sol">SOL</option>
+                </select></label
+              >
+              <label
+                >方向<select name="side" required>
+                  <option value="long">做多</option>
+                  <option value="short">做空</option>
+                </select></label
+              >
+              <label>進場<input name="entry" required inputmode="decimal" maxlength="20" /></label>
+              <label>停損<input name="stop" required inputmode="decimal" maxlength="20" /></label>
+              <label
+                >目標（選填，最多 3 個，用逗號分開）<input name="targets" inputmode="decimal" maxlength="80" placeholder="例如 4235, 4250"
+              /></label>
+              <label>畫面備註（選填，會顯示在直播畫面）<input name="note" maxlength="60" /></label>
+              <button class="primary" type="submit">開倉，顯示在直播畫面</button>
+            </form>
+          </section>
           <div class="section-heading">
             <h2>最近報單</h2>
             <button id="refresh-signals" class="quiet">更新 ↻</button>

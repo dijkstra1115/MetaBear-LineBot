@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | 持續維護 | 網站、圖文教學、23 堂動態課程 | public/、web/ |
 | 持續維護 | LINE Bot、CRM、自動核實、VIP 邀請、行銷與分析師報單 | src/、migrations/ |
+| 持續維護 | 實盤直播畫面（OBS）與報單台的直播倉位（2026-11-29 加入） | public/live/、src/live.ts；[說明](LIVE-STREAM.md) |
 | **核心方向** | 訂單流平台：研究內容、交易軟體、警報訂閱、電影級覆盤（2026-10-12 確認） | [VISION.md](VISION.md)；網頁 public/lab/orderflow/，資料 Worker src/orderflow/（[架構](ORDERFLOW-PLATFORM.md)） |
 | 繼續開發，同等優先 | FLOW ARENA 單人沙盤（半回合制、策略族群 NPC）；2–3 人 PvP 等沙盤穩定後再開發 | main 的 public/arena/；[說明](FLOW-ARENA.md) |
 | 繼續開發，同等優先 | Showreel、單課輸出、橫／直式宣傳片 | motion/；FLOW ARENA 宣傳片在 motion/flow-arena/，學院的宣傳片在 motion/academy/（見 [motion/README.md](../motion/README.md)） |

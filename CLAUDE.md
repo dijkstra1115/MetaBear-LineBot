@@ -14,7 +14,7 @@ production. Everything runs on Cloudflare:
 
 | System | Where | Served by |
 | --- | --- | --- |
-| Public site: home `/`, picture guides `/learn`, academy `/orderflow/` | `public/`, `web/` | Pages project `metabear-site` (built to `pages/dist/`) |
+| Public site: home `/`, picture guides `/learn`, academy `/orderflow/`, live-stream overlay `/live/` | `public/`, `web/` | Pages project `metabear-site` (built to `pages/dist/`) |
 | Lesson narration Range/seek (`/orderflow/motion/audio/*`) | `pages/functions/` → `src/lesson-audio.ts` | Pages Function |
 | Order-flow data API `/api/orderflow/*` (Bybit, Binance, OKX and BingX collector Durable Objects; `?ex=all` merges them) | `src/orderflow/`, `wrangler.orderflow.jsonc` | Worker `metabear-orderflow` (deploy: `npm run orderflow:deploy`) |
 | Binance relay (Binance refuses Cloudflare) | `relay/` | Vultr Tokyo VPS, `ssh metabear-tokyo` (deploy: `npm run relay:deploy`) |
@@ -68,13 +68,14 @@ src/                 Worker backend (TypeScript)
   automation.ts, bingx.ts   BingX referral/volume verification, VIP invites (crm-sync, vip-delivery)
   campaigns.ts, audience.ts, tags.ts   Marketing pushes
   signals.ts         Analyst signals (desk API, delivery, media)
+  live.ts            Live-stream position: desk controls, public /api/live/* (docs/LIVE-STREAM.md)
   admin.ts           /api/* admin endpoints
   auth.ts, native-auth.ts, auth-enrollment.ts, staff.ts, team.ts   Auth & staff
   line-rich-menu.ts  Rich menu install (cron ensures it)
   http.ts            HttpError, json(), readJson(), signatureValid(), authorized(), textField(), choice()
   db.ts              ensureCustomer(), audit(), customerSelect
   types.ts           Shared domain types (Customer, LineEvent, LineMessage…)
-migrations/          D1 SQL migrations, numbered 0001_… → 0019_hot_query_indexes.sql
+migrations/          D1 SQL migrations, numbered 0001_… → 0020_live_positions.sql
 public/              Static site source (and committed build outputs, see below)
   orderflow/         Academy: catalog, generated lesson pages, motion engine
   orderflow/motion/  core.js, kit.js, compositor.js, player.js, boot.js, lessons/<id>.js, audio/<id>.m4a
@@ -192,7 +193,7 @@ Not committed: `pages/dist/`, `dist/backend/`, `motion/out/`, `.wrangler/`,
   input into SQL. Record admin-visible changes with `audit()`. Timestamps are ISO
   strings (`now()`); "month" logic uses `Asia/Taipei` (`currentMonth()`).
 - **Schema changes**: add a new numbered file in `migrations/` (next is
-  `0020_…`). Never edit an applied migration. Queries that run on every reply or
+  `0021_…`). Never edit an applied migration. Queries that run on every reply or
   every cron must use an index (`tests/query-plans.test.ts`); D1 bills rows read.
 - **Async work** goes through Queues. Message bodies carry a `kind`
   discriminator (`crm-sync`, `vip-delivery`, `campaign-delivery`,

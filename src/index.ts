@@ -31,6 +31,7 @@ import {
   type SignalMessage,
 } from "./signals";
 import { processOrderflowDelivery, type OrderflowAlertMessage } from "./orderflow-subs";
+import { liveDeskApi, livePublicApi } from "./live";
 
 const isDeadLetterQueue = (queue: string) => /-dead(?:-|$)/.test(queue);
 
@@ -159,8 +160,13 @@ export default {
       }
       if (url.pathname.startsWith("/media/signals/"))
         return await signalMedia(request, env);
+      // The live-stream position: the owner sets it from the desk; the stream page reads it publicly.
+      if (url.pathname === "/api/desk/live" || url.pathname.startsWith("/api/desk/live/"))
+        return await liveDeskApi(request, env);
       if (url.pathname.startsWith("/api/desk"))
         return await deskApi(request, env);
+      if (url.pathname.startsWith("/api/live/"))
+        return await livePublicApi(request, env, ctx);
       // Alerts from the order-flow Worker; authorised by a shared secret, not a staff session.
       if (url.pathname === "/api/internal/orderflow-alert")
         return await orderflowAlert(request, env);

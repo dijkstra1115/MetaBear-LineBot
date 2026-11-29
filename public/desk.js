@@ -142,8 +142,83 @@ async function enterWorkspace(first = true) {
   for (const c of config.categories) select.append(new Option(c.label, c.id));
   if (current) select.value = current;
   if (first) await previewCount();
-  await loadSignals();
+  await Promise.all([loadSignals(), loadLive()]);
 }
+// ---- Live-stream position (admin only): what /live/ draws on the real-time chart. ----
+const LIVE_NAMES = { btc: "BTC", eth: "ETH", xau: "黃金", sol: "SOL" };
+const liveNumber = (text) => Number(String(text).replaceAll(",", "").trim());
+async function liveAction(path, method, body, done) {
+  try {
+    await api(path, { method, body: JSON.stringify(body) });
+    toast(done);
+    await loadLive();
+    return true;
+  } catch (error) {
+    toast(error.message);
+    return false;
+  }
+}
+async function loadLive() {
+  const panel = $("#live-panel");
+  panel.hidden = config?.identity?.role !== "admin";
+  if (panel.hidden) return;
+  const { position: p } = await api("/api/desk/live");
+  const current = $("#live-current");
+  current.replaceChildren();
+  const open = p && !p.closedAt;
+  $("#live-open").hidden = Boolean(open);
+  if (!p) return;
+  const name = `${LIVE_NAMES[p.market] ?? p.market} ${dirLabel(p.side)}`;
+  const levels = `進場 ${p.entry} · 停損 ${p.currentStop}${p.currentStop !== p.stop ? `（原 ${p.stop}）` : ""}${p.targets.length ? ` · 目標 ${p.targets.join(" / ")}` : ""}`;
+  const card = el("article", undefined, "draft-card");
+  if (!open) {
+    card.append(
+      el("strong", `上一筆：${name} · 已平倉 ${p.r > 0 ? "+" : ""}${p.r}R`),
+      el("p", `${levels} · 出場 ${p.exit}`, "muted"),
+    );
+    current.append(card);
+    return;
+  }
+  card.append(el("strong", `直播中：${name}`), el("p", levels, "muted"));
+  const row = (label, placeholder, button, run) => {
+    const form = el("form", undefined, "crm-actions");
+    const input = el("input");
+    input.inputMode = "decimal";
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", label);
+    input.required = true;
+    const submit = el("button", button, "quiet");
+    form.append(input, submit);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      run(liveNumber(input.value));
+    };
+    return form;
+  };
+  card.append(
+    row("新的停損價", "新的停損價", "移動停損", (stop) => liveAction(`/api/desk/live/${p.id}`, "PATCH", { stop }, "已移動停損")),
+    row("出場價", "出場價", "平倉", (exit) => {
+      if (!confirm(`以 ${exit} 平倉？平倉後直播畫面會顯示結果。`)) return;
+      liveAction(`/api/desk/live/${p.id}`, "PATCH", { exit }, "已平倉");
+    }),
+  );
+  current.append(card);
+}
+$("#live-open").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const body = Object.fromEntries(new FormData(form));
+  const targets = String(body.targets || "")
+    .split(/[,，\s]+/)
+    .filter(Boolean)
+    .map(liveNumber);
+  liveAction(
+    "/api/desk/live",
+    "POST",
+    { market: body.market, side: body.side, entry: liveNumber(body.entry), stop: liveNumber(body.stop), targets, note: body.note },
+    "已開倉，直播畫面幾秒內會更新",
+  ).then((ok) => ok && form.reset());
+});
 $("#signal-form").addEventListener("change", (event) => {
   if (event.target.name === "categoryId")
     previewCount().catch((e) => toast(e.message));

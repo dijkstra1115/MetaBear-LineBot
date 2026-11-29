@@ -62,3 +62,12 @@ test("queries run on every reply or every cron use an index", async () => {
     assert.deepEqual(plan.filter((d) => /^SCAN /.test(d)), [], `${name}: ${plan.join(" | ")}`);
   }
 });
+
+// The stream page polls the latest live position every two seconds (shared through the edge cache).
+// Walking the opened_at index newest first stops at the first row instead of reading the table, and
+// the one-open-at-a-time check reads a partial index that holds only open positions (at most one).
+test("the live position reads come from indexes", async () => {
+  assert.deepEqual(await explain("SELECT * FROM live_positions ORDER BY opened_at DESC LIMIT 1", []), ["SCAN live_positions USING INDEX live_positions_opened"]);
+  const open = await explain("SELECT 1 FROM live_positions WHERE closed_at IS NULL", []);
+  assert.match(open.join(" | "), /USING (COVERING )?INDEX live_positions_open$/);
+});

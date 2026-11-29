@@ -48,6 +48,11 @@ for (const path of documents) {
 const lab = analytics.replace("connect-src 'self'", "connect-src 'self' wss://stream.bybit.com wss://ws.okx.com:8443 wss://fstream.binance.com https://fapi.binance.com wss://open-api-swap.bingx.com");
 for (const path of ["/lab/orderflow/", "/lab/orderflow/index.html"])
   rules.push(`https://metabear.io${path}\n  Content-Security-Policy: ${lab}`);
+// The live-stream page (OBS) takes BingX trades straight from its WebSocket; the position and the
+// 1-minute history come from /api/live/. It is a broadcast overlay, so it has no analytics.
+const live = common.replace("connect-src 'self'", "connect-src 'self' wss://open-api-swap.bingx.com");
+for (const path of ["/live/", "/live/index.html"])
+  rules.push(`https://metabear.io${path}\n  Content-Security-Policy: ${live}`);
 for (const host of ["metabear-site.pages.dev", ":branch.metabear-site.pages.dev"])
   rules.push(`https://${host}/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Content-Security-Policy: ${common}`);
 await writeFile(new URL("_headers", output), rules.join("\n\n") + "\n");
@@ -56,14 +61,14 @@ console.log("Pages: public site → pages/dist (only narration uses a Function; 
 // Pages lets browsers keep CSS and JS for four hours while HTML revalidates on every visit, so a
 // deploy could pair new pages with old styles and scripts. Stylesheets and scripts get a content
 // version (?v=hash) in the export. Module imports are versioned only where every importer is
-// rewritten too (the arena, the homepage bundle, the track record and the order-flow lab, whose
+// rewritten too (the arena, the homepage bundle, the track record, the live-stream page and the order-flow lab, whose
 // modules /alerts/ reaches only by absolute URL on another page): the academy loads some modules both from
 // HTML and through dynamic imports, and two URLs for one module would load it twice.
 async function versionAssets(root) {
   const versions = new Map();
   const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 10);
   const exists = (file) => stat(file).then((info) => info.isFile(), () => false);
-  const owned = (file) => /^(arena|js|lab[\\/]orderflow|track-record)[\\/]/.test(relative(root, file));
+  const owned = (file) => /^(arena|js|lab[\\/]orderflow|live|track-record)[\\/]/.test(relative(root, file));
   const replaceAsync = async (text, pattern, replace) => {
     const parts = [];
     let last = 0;

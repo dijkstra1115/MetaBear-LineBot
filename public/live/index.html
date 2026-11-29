@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#05090f" />
+    <title>實盤直播｜MetaBear</title>
+    <link rel="icon" href="/metabear-logo-transparent-64.png" type="image/png" sizes="64x64" />
+    <link rel="stylesheet" href="/orderflow/motion/fonts/fonts.css" />
+    <link rel="stylesheet" href="/live/live.css" />
+    <script src="/live/live.js" type="module"></script>
+  </head>
+  <!-- The stream's chart half: OBS shows it as a browser source under the camera. It reads the
+       position the owner sets on the desk and BingX's live trades. -->
+  <body class="live">
+    <main class="live-stage">
+      <header class="live-bar">
+        <span class="live-brand"><img src="/metabear-logo-transparent-64.png" alt="" width="28" height="28" />MetaBear <b>實盤直播</b></span>
+        <span class="live-market" data-market>—</span>
+        <span class="live-price" data-price>—</span>
+        <span class="live-feed" data-feed>連線中</span>
+      </header>
+      <div class="live-chart"><canvas data-chart role="img" aria-label="即時一分鐘 K 線與倉位"></canvas></div>
+      <section class="live-pos" data-pos></section>
+      <footer class="live-foot">1R＝進場到停損的距離 · 百分比是價格變動，不含槓桿 · 價格：BingX 永續合約 · 實盤交易紀錄，非投資建議</footer>
+    </main>
+  </body>
+</html>

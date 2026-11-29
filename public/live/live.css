@@ -1,0 +1,203 @@
+/* The live-stream chart: sized by the OBS browser source, so type scales with the viewport. Wide
+   sources put the position beside the chart; tall or square ones put it under. */
+:root {
+  --bg: #05090f;
+  --panel: #0b131c;
+  --line: rgba(120, 160, 190, 0.16);
+  --text: #edf2ed;
+  --text-2: #c4d0d6;
+  --dim: #73899c;
+  --up: #78e1d5;
+  --down: #f09a5a;
+  --gold: #e8bd7d;
+  --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans TC Variable", system-ui, sans-serif;
+  overflow: hidden;
+}
+.live-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "bar" "chart" "pos" "foot";
+  height: 100vh;
+  padding: clamp(8px, 1.6vmin, 20px);
+  gap: clamp(6px, 1.2vmin, 16px);
+}
+@media (min-aspect-ratio: 4/3) {
+  .live-stage {
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 30vw, 520px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "bar bar" "chart pos" "foot foot";
+  }
+}
+
+.live-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vmin, 24px);
+  font-size: clamp(13px, 2.2vmin, 22px);
+}
+.live-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  color: var(--text-2);
+}
+.live-brand img {
+  width: 1.4em;
+  height: 1.4em;
+}
+.live-brand b {
+  color: var(--gold);
+}
+.live-market {
+  font-weight: 800;
+}
+.live-price {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+.live-feed {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 0.8em;
+}
+.live-feed::before {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--dim);
+  vertical-align: 0.05em;
+}
+.live-feed.on::before {
+  background: var(--up);
+  box-shadow: 0 0 8px var(--up);
+}
+
+.live-chart {
+  grid-area: chart;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.live-chart canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.live-pos {
+  grid-area: pos;
+  display: grid;
+  align-content: center;
+  gap: clamp(6px, 1.2vmin, 14px);
+  padding: clamp(12px, 2.2vmin, 28px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(120, 225, 213, 0.07), transparent 60%), var(--panel);
+  font-size: clamp(13px, 2.2vmin, 22px);
+}
+/* Under the chart the panel is one row: title and result left, levels right. */
+@media (max-aspect-ratio: 4/3) {
+  .live-pos {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .live-pos .live-levels {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
+.live-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-size: 1.15em;
+  font-weight: 800;
+}
+.live-side {
+  padding: 0.15em 0.6em;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.85em;
+}
+.live-side.long {
+  color: var(--up);
+}
+.live-side.short {
+  color: var(--down);
+}
+.live-r {
+  font-family: var(--mono);
+  font-size: clamp(40px, 9vmin, 132px);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.live-r.up {
+  color: var(--up);
+}
+.live-r.down {
+  color: var(--down);
+}
+.live-r.wait {
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: clamp(28px, 6vmin, 88px);
+  font-weight: 800;
+}
+.live-sub {
+  color: var(--text-2);
+  font-family: var(--mono);
+}
+.live-levels {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.25em 1em;
+  margin: 0;
+  font-family: var(--mono);
+}
+.live-levels dt {
+  color: var(--dim);
+  font-family: "Noto Sans TC Variable", system-ui, sans-serif;
+}
+.live-levels dd {
+  margin: 0;
+  text-align: right;
+}
+.live-levels .stop {
+  color: var(--down);
+}
+.live-levels .target {
+  color: var(--up);
+}
+.live-note {
+  margin: 0;
+  color: var(--gold);
+}
+.live-idle {
+  color: var(--dim);
+  font-size: 1.2em;
+}
+.live-foot {
+  grid-area: foot;
+  color: var(--dim);
+  font-size: clamp(11px, 1.6vmin, 16px);
+  text-align: center;
+}
