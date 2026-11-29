@@ -14,7 +14,8 @@ const ACCOUNT = "d175606a5a8c985f6cfd4c0c9768e6bc";
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const OUT_DIR = join(ROOT, ".data", "health");
 const VULTR_CREDIT_EXPIRES = "2026-11-23";
-const VPS_MONTHLY_TRANSFER_GB = 1000; // Vultr vc2-1c-1gb allowance; adjust if the plan changes
+// Vultr meters outbound traffic only: 1 TB with vc2-1c-1gb plus the 2 TB free account pool.
+const VPS_MONTHLY_EGRESS_GB = 3000;
 const MONTHLY_BUDGET_USD = 20; // target from the cost plan (≤ $20/mo total)
 
 // Monthly included amounts on Workers Paid. Usage over these is billed.
@@ -145,8 +146,9 @@ echo "ufw=$(sudo ufw status | head -1)"
   const uptimeDays = Number(v.uptime_s) / 86400;
   const txGB = Number(v.net_tx_bytes) / 1e9;
   const rxGB = Number(v.net_rx_bytes) / 1e9;
-  // Counters reset at boot, so this is the average rate since the last reboot.
-  const transferPerMonth = ((txGB + rxGB) / uptimeDays) * 30;
+  // Counters reset at boot, so this is the average rate since the last reboot; under a day it
+  // mostly reflects the startup burst and is not projected.
+  const egressPerMonth = uptimeDays >= 1 ? (txGB / uptimeDays) * 30 : null;
   const memPct = 100 - (Number(v.mem_avail_mb) / Number(v.mem_total_mb)) * 100;
   const load1 = Number(v.load.split(" ")[0]);
 
@@ -157,8 +159,8 @@ echo "ufw=$(sudo ufw status | head -1)"
   if (Number(v.disk_pct) > 80) warn("🟠", `VPS 磁碟用了 ${v.disk_pct}%`);
   if (memPct > 85) warn("🟠", `VPS 記憶體用了 ${memPct.toFixed(0)}%`);
   if (load1 > 0.9) warn("🟡", `VPS 1 分鐘負載 ${load1}（1 核心）`);
-  if (transferPerMonth > 0.7 * VPS_MONTHLY_TRANSFER_GB)
-    warn("🟠", `VPS 流量推估每月 ${transferPerMonth.toFixed(0)} GB，接近 ${VPS_MONTHLY_TRANSFER_GB} GB 額度`);
+  if (egressPerMonth != null && egressPerMonth > 0.7 * VPS_MONTHLY_EGRESS_GB)
+    warn("🟠", `VPS 送出流量推估每月 ${egressPerMonth.toFixed(0)} GB，接近 ${VPS_MONTHLY_EGRESS_GB} GB 額度`);
   if (v.reboot_required === "1") warn("🟡", `VPS 有更新等待重開機（可升級套件 ${v.upgradable} 個）`);
   if (!/active/.test(v.ufw) || /inactive/.test(v.ufw)) warn("🔴", `VPS 防火牆狀態異常：${v.ufw}`);
   if (Number(v.ssh_accepted_24h) > 20) warn("🟠", `VPS 24 小時內有 ${v.ssh_accepted_24h} 次成功 SSH 登入，請確認是否都是自己`);
@@ -166,7 +168,7 @@ echo "ufw=$(sudo ufw status | head -1)"
   const daysLeft = Math.ceil((new Date(`${VULTR_CREDIT_EXPIRES}T00:00:00Z`) - new Date()) / 864e5);
   if (daysLeft <= 21 && daysLeft >= -3) warn(daysLeft <= 7 ? "🟠" : "🟡", `Vultr 贈送額度 ${VULTR_CREDIT_EXPIRES} 到期（剩 ${daysLeft} 天），之後改扣信用卡約 $5/月`);
 
-  return { ...v, uptimeDays, txGB, rxGB, transferPerMonth, memPct };
+  return { ...v, uptimeDays, txGB, rxGB, egressPerMonth, memPct };
 }
 
 async function probes() {
@@ -212,7 +214,8 @@ function report({ cf, vps, http, errors }) {
     lines.push(`- 開機 ${vps.uptimeDays.toFixed(1)} 天，負載 ${vps.load}，記憶體 ${vps.memPct.toFixed(0)}%，磁碟 ${vps.disk_pct}%`);
     lines.push(`- relay：${vps.relay_ActiveState}，自 ${vps.relay_ActiveEnterTimestamp} 起，重啟 ${vps.relay_NRestarts} 次，記憶體 ${(Number(vps.relay_MemoryCurrent) / 1048576).toFixed(0)} MB`);
     lines.push(`- relay 24h：Cloudflare 重連 ${vps.relay_cf_reconnects_24h} 次，錯誤 ${vps.relay_errors_24h} 行`);
-    lines.push(`- 流量（開機以來）：送出 ${vps.txGB.toFixed(1)} GB、接收 ${vps.rxGB.toFixed(1)} GB，推估每月 ${vps.transferPerMonth.toFixed(0)} GB / ${VPS_MONTHLY_TRANSFER_GB} GB`);
+    const egress = vps.egressPerMonth == null ? "開機未滿一天，暫不推估" : `推估每月送出 ${vps.egressPerMonth.toFixed(0)} GB / ${VPS_MONTHLY_EGRESS_GB} GB`;
+    lines.push(`- 流量（開機以來）：送出 ${vps.txGB.toFixed(1)} GB、接收 ${vps.rxGB.toFixed(1)} GB（Vultr 只計送出），${egress}`);
     lines.push(`- 安全：${vps.ufw}；SSH 24h 成功 ${vps.ssh_accepted_24h} 次、失敗嘗試 ${vps.ssh_failed_24h} 次（密碼登入已關閉）`);
     lines.push(`- 系統：可升級套件 ${vps.upgradable} 個${vps.reboot_required === "1" ? "，需要重開機" : ""}`);
   }
