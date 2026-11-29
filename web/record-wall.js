@@ -23,6 +23,19 @@ export async function initRecordWall({ onBuilt }) {
     wall.hidden = true; // the link to the full record below still works
     return;
   }
+  // The whole challenge in one heading: every trade in the record counts, stops included.
+  const head = document.querySelector("[data-record-stats]");
+  const st = data.stats;
+  if (head && st) {
+    const day = (d) => d.replaceAll("-", "/");
+    const title = el("h3", "record-title");
+    title.append(el("b", st.r >= 0 ? "up" : "down", `${signed(st.r, 2)}R`), document.createTextNode(" · 勝率 "), el("b", null, `${st.winRate}%`));
+    head.append(
+      title,
+      el("p", "record-counts", `實盤挑戰 ${day(st.from)}–${day(st.to)} · ${st.trades} 筆：${st.wins} 勝 ${st.losses} 負 ${st.breakeven} 保本（勝率不含保本）`),
+    );
+    head.hidden = false;
+  }
   const drawn = [];
   for (const card of data.cards) {
     const openT = Date.parse(card.posted.replace(/\+08:00$/, ":00+08:00"));

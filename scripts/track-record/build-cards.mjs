@@ -10,6 +10,7 @@
 //   node scripts/track-record/build-cards.mjs
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import { Player, exitLabel, prepare } from "../../public/lab/orderflow/replay.js";
+import { inRecord } from "./published.mjs";
 
 globalThis.performance ??= { now: () => 0 };
 const MINUTE = 60_000;
@@ -82,7 +83,7 @@ const cards = [];
 for (const file of (await readdir(casesDir)).filter((f) => /^t-.*\.json$/.test(f) && !f.endsWith(".data.json")).sort()) {
   const script = JSON.parse(await readFile(new URL(file, casesDir), "utf8"));
   const trade = byId.get(script.trade);
-  if (!trade) continue;
+  if (!inRecord(trade)) continue;
   const raw = JSON.parse(await readFile(new URL(script.data, casesDir), "utf8"));
   const prepared = prepare(raw);
   const player = new Player(script, prepared);
@@ -119,18 +120,40 @@ for (const file of (await readdir(casesDir)).filter((f) => /^t-.*\.json$/.test(f
 }
 // Trades that could not be redrawn still get listed, with the reason.
 const { skipped: reasons = {} } = JSON.parse(await readFile(new URL("data/track-record/replays.json", root), "utf8"));
-const skipped = Object.entries(reasons).map(([id, reason]) => {
+// The trading record's date ("2025-11-2") as 2025-11-02.
+const recordDay = (t) => t.csv.Date.replace(/-(\d)(?=-|$)/g, "-0$1");
+const skipped = Object.entries(reasons).filter(([id]) => inRecord(byId.get(id))).map(([id, reason]) => {
   const t = byId.get(id);
-  return { id, reason, symbol: t.symbol, side: t.side, posted: t.posted, result: t.result, entry: t.entry, stop: t.sl, targets: t.tp, exit: t.exit, timeline: t.timeline.map(({ t: at, text }) => ({ t: at, text })) };
+  // R from the recorded entry, stop and exit, as the replay would settle a single exit.
+  const r = Math.round((((t.side === "long" ? 1 : -1) * (t.exit - t.entry)) / Math.abs(t.entry - t.sl)) * 100) / 100;
+  return { id, reason, symbol: t.symbol, side: t.side, posted: t.posted, month: (t.posted ?? recordDay(t)).slice(0, 7), result: t.result, r, entry: t.entry, stop: t.sl, targets: t.tp, exit: t.exit, timeline: t.timeline.map(({ t: at, text }) => ({ t: at, text })) };
 });
+// The whole record in one line: every published trade, stops and breakevens included. Win rate
+// leaves breakevens out (wins ÷ wins and losses); the counts show how many there were.
+const outcomes = [...cards.map((c) => c.exit?.r ?? 0), ...skipped.map((t) => t.r)];
+const days = [...cards, ...skipped].map((c) => recordDay(byId.get(c.id))).sort();
+const wins = outcomes.filter((r) => r > 0).length;
+const losses = outcomes.filter((r) => r < 0).length;
+const stats = {
+  from: days[0],
+  to: days.at(-1),
+  trades: outcomes.length,
+  charted: cards.length,
+  wins,
+  losses,
+  breakeven: outcomes.length - wins - losses,
+  r: Math.round(outcomes.reduce((a, r) => a + r, 0) * 100) / 100,
+  winRate: Math.round((1000 * wins) / (wins + losses)) / 10,
+};
 const dir = new URL("public/track-record/", root);
 await mkdir(dir, { recursive: true });
-await writeFile(new URL("cards.json", dir), JSON.stringify({ cards, skipped, setupValidation: setups.validation ? { ...setups.validation, trades: setups.validatedTrades } : null }));
+await writeFile(new URL("cards.json", dir), JSON.stringify({ stats, cards, skipped, setupValidation: setups.validation ? { ...setups.validation, trades: setups.validatedTrades } : null }));
 // The homepage shows the newest trades as they are, stops included: only what its small charts
 // and captions need, so it does not load the whole record.
 const latest = [...cards]
   .sort((a, b) => b.posted.localeCompare(a.posted))
   .slice(0, 3)
   .map(({ id, symbol, side, posted, entry, stop, openT, legs, fills, exit, logic, bars }) => ({ id, symbol, side, posted, entry, stop, openT, legs, fills, exit, logic: logic[0]?.text ?? null, bars }));
-await writeFile(new URL("latest.json", dir), JSON.stringify({ total: cards.length, cards: latest }));
+await writeFile(new URL("latest.json", dir), JSON.stringify({ stats, cards: latest }));
+console.log(stats);
 for (const c of cards) console.log(c.id, c.exit?.label, c.exit?.r, `${c.bars.length} bars`, c.facts.length ? `${c.facts.length} facts` : `${c.logic.length} logic`);

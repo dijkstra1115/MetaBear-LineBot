@@ -2,6 +2,12 @@
 
 2026-11-25 整理。資料在 [trades.json](trades.json)，每筆有：開單訊息與後續指示（點位群原文）、開單邏輯與復盤（分析群原文，標明 direct／likely／plan）、CSV 原列、交易所 K 線檢查、對不上的地方（`issues`）。
 
+## 公開範圍
+
+網站只公開**交易紀錄（CSV）上有的單**：2025-11-02 到 2026-03-03，共 58 筆（56 筆有圖、2 筆沒有圖）。9～10 月的單、CSV 漏記的 3 筆、MetaDog 與合作社群的單都留在這裡當紀錄，不上網站，也不建重播案例。判斷寫在 `scripts/track-record/published.mjs`（`inRecord`）。
+
+頁面與首頁的統計（合計 R、勝率、勝負保本筆數）用這 58 筆全部計算：R 用每張卡片重播結算的結果，沒有圖的 2 筆用交易紀錄的進場、停損與出場；勝率＝勝 ÷（勝＋負），保本另列。
+
 ## 數量
 
 | 範圍 | 筆數 | 說明 |
@@ -61,7 +67,7 @@ BingX 只提供大約一年的 1 分鐘 K 線，2025-11-20 以前已經拿不到
 - 每筆怎麼重畫寫在 [replays.json](replays.json)（成交方式、實際出場用的目標、套保與手動平倉的時間）。`node scripts/track-record/build-all.mjs [id…]` 建出案例並把重播結果和紀錄比對；65 筆全部一致。
 - 四筆有手寫旁白的案例（11/24 ETH、12/17 ETH、12/30 黃金、03/04 黃金）不在 replays.json，直接改 `public/lab/orderflow/cases/` 裡的腳本。
 - 沒有重畫的 3 筆列在 replays.json 的 `skipped`，頁面上仍會列出群組原文。09/29 ETH 計畫委託沒觸發，改記為沒成交。
-- `node scripts/track-record/build-cards.mjs` 產生 `public/track-record/cards.json`，頁面 `/track-record/` 讀它（可用 `?s=gold&m=2026-01` 篩選標的與月份，預設最新月份），同時產生首頁用的 `latest.json`（最新三筆，原樣呈現，停損也放）；`node scripts/track-record/render-list.mjs` 重新產生 [TRADES.md](TRADES.md)。
+- `node scripts/track-record/build-cards.mjs` 產生 `public/track-record/cards.json`，頁面 `/track-record/` 讀它（可用 `?s=gold&r=win&m=2026-01` 篩選標的、結果與月份，預設最新月份），同時產生首頁用的 `latest.json`（統計和最新三筆，原樣呈現，停損也放）；`node scripts/track-record/render-list.mjs` 重新產生 [TRADES.md](TRADES.md)。
 - 案例資料共約 20 MB（`public/lab/orderflow/cases/t-*.data.json`），commit 前要決定放 repo 還是 R2。
 
 ## K 線檢查
