@@ -134,8 +134,8 @@ function statsOf(st) {
   const stat = (value, label, cls = "") => el("div", { class: `tr-stat ${cls}` }, el("b", {}, value), el("small", {}, label));
   return el(
     "section",
-    { class: "tr-stats", "aria-label": "實盤挑戰統計" },
-    el("p", { class: "tr-stats-title" }, `實盤挑戰 ${day(st.from)}–${day(st.to)}`),
+    { class: "tr-stats", "aria-label": "四個月實盤挑戰統計" },
+    el("p", { class: "tr-stats-title" }, `四個月實盤挑戰 · ${day(st.from)}–${day(st.to)}`),
     el(
       "div",
       { class: "tr-stats-row" },
