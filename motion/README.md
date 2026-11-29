@@ -4,7 +4,7 @@
 
 | 資料夾 | 內容 | 引擎 |
 | --- | --- | --- |
-| [tools/](tools/) | 輸出與配樂工具：`render.mjs`（逐格截圖 → ffmpeg MP4）、`audio.mjs` + `synth.mjs`（依 cues 合成配樂）、`export.*`（單課輸出頁） | Playwright + ffmpeg |
+| [tools/](tools/) | 輸出與配樂工具：`render.mjs`（逐格截圖 → ffmpeg MP4）、`live-replay.mjs`（實盤紀錄的一筆單＋露臉錄影 → 9:16 社群短片，見 [docs/LIVE-STREAM.md](../docs/LIVE-STREAM.md)）、`audio.mjs` + `synth.mjs`（依 cues 合成配樂）、`export.*`（單課輸出頁） | Playwright + ffmpeg |
 | [academy/showreel/](academy/showreel/README.md) | 86 秒學院 Showreel | 學院 Canvas 引擎 |
 | [academy/promo/](academy/promo/README.md) | 46 秒學院宣傳片，16:9／9:16 | 學院 Canvas 引擎 |
 | [academy/drop/](academy/drop/README.md) | 31 秒學院對拍宣傳片（使用者提供的歌曲），真實課程頁與沙盤錄影，16:9 | HyperFrames |

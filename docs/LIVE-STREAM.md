@@ -60,6 +60,19 @@
 
 例如 `https://metabear.io/live/?replay=2025-12-30-gold-long`。
 
+## 錄成社群短片
+
+`motion/tools/live-replay.mjs` 把重播畫面逐格輸出，跟露臉錄影上下合成一支 9:16（1080×1920）的 MP4：錄影是上方一條 1080×560（不到三分之一，`--cam-height` 可調），其餘都給重播。聲音用錄影的。
+
+```sh
+node motion/tools/live-replay.mjs 2025-12-30-gold-long --cam motion/out/cam/IMG_1798.MOV --seconds 60
+```
+
+- **時間**：K 線的時間會依影片長度調整。進場前快轉，進場前後 2.5 分鐘放慢（5 秒），持倉中快轉，出場前後放慢（4 秒），之後再播 3 秒、停 2 秒在結果上。
+- **錄影**：錄影檔放在 `motion/out/cam/`（不進 Git）。比 `--seconds` 短的錄影會循環補滿；`--cam-from` 從錄影的第幾秒開始，`--cam-y` 選直式錄影保留哪一段（0 上、1 下，預設 0.6，自拍的臉通常在中間偏下）。
+- **畫面**：預設 `--zoom 2`，用 540×680 的版面以 2 倍解析度輸出，字和 K 棒在手機上才看得清楚。
+- **輸出**：成品寫到 `motion/out/live-replay-<id>.mp4`；不給錄影時，上半部是佔位畫面，寫到 `motion/out/drafts/`。
+
 ## 上線
 
 後端的變更要手動部署才會生效，Pages 隨 main 自動發布。重播模式只靠 Pages，推上 main 就能用；直播倉位要再做下面兩步：

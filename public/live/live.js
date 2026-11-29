@@ -5,7 +5,8 @@
 //   /live/?replay=id  a trade from the track record played on the same screen from its real
 //                     1-minute bars (/track-record/cards.json), with the order blocks, FVGs and swept
 //                     levels its logic names. ?speed=10 plays faster; Space pauses, ← → step a
-//                     minute, R restarts.
+//                     minute, R restarts. With ?render the video exporter
+//                     (motion/tools/live-replay.mjs) sets the time of every frame.
 // P&L shows only in R and price %.
 import { MARKETS, REPLAY_MARKETS } from "../lab/orderflow/markets.js";
 import { BINGX_WS, gunzipText, parseBingxTrades } from "../lab/orderflow/bingx.js";
@@ -431,8 +432,9 @@ function renderPanel() {
   $("[data-price]").textContent = state.last != null ? fmt(state.last) : "—";
   const feed = $("[data-feed]");
   if (replay) {
-    feed.textContent = `${taipei(replay.at)}${replay.paused ? " · 暫停" : ""}`;
-    feed.classList.toggle("on", !replay.paused);
+    const paused = replay.paused && !window.liveRender;
+    feed.textContent = `${taipei(replay.at)}${paused ? " · 暫停" : ""}`;
+    feed.classList.toggle("on", !paused);
   } else {
     const live = Date.now() - state.lastTrade < 15_000;
     feed.textContent = live ? "即時" : "連線中";
@@ -483,7 +485,23 @@ const frame = () => {
   draw();
   renderPanel();
 };
-if (replayId) {
+if (replayId && params.has("render")) {
+  if (await startReplay(replayId)) {
+    const { card, start, end } = state.replay;
+    state.replay.paused = true;
+    await document.fonts?.ready;
+    window.liveRender = {
+      start,
+      end,
+      openT: card.openT,
+      exitT: card.exit?.t ?? end,
+      seek(t) {
+        state.replay.at = t;
+        frame();
+      },
+    };
+  }
+} else if (replayId) {
   if (await startReplay(replayId)) setInterval(frame, 100);
 } else {
   await pollPosition();
