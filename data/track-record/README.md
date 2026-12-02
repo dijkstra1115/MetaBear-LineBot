@@ -77,7 +77,7 @@ BingX 只提供大約一年的 1 分鐘 K 線，2025-11-20 以前已經拿不到
 ## 事後分析 (trades with no logic on record)
 
 Cards without an opening logic get an 事後分析: which LuxAlgo Smart Money Concepts order blocks
-and FVGs (default inputs, re-implemented in `scripts/track-record/smc.mjs`) the entry price sat
+and FVGs (default inputs, re-implemented in `public/lab/orderflow/smc.js`, shared with the order-flow lab's SMC layer; `scripts/track-record/smc.mjs` re-exports it) the entry price sat
 in on 1m, 5m, 15m and 1h. It is a chart check after the fact, never the reason for the trade.
 
 ```sh
@@ -101,7 +101,7 @@ node scripts/track-record/build-cards.mjs        # again, to put the analysis on
   Binance klines are fetched and cached in `.cache/orderflow/`; BingX gold and ETH days were
   saved with `fetch-bingx.mjs --before 288 --only GOLD|ETH` and cannot be fetched again once
   BingX drops them. A card notes when fewer than 5 days were available.
-- The LuxAlgo indicator is CC BY-NC-SA 4.0; `smc.mjs` credits it.
+- The LuxAlgo indicator is CC BY-NC-SA 4.0; `smc.js` credits it, and the lab's help text credits it where the layer is shown.
 
 ## 當時的截圖（本人整理）
 
