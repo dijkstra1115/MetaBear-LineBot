@@ -1,0 +1,11 @@
+{
+  "about": "The six trades the homepage shows: picked for how fully the opening logic is written, not for the result, so stops and breakevens stay in. The homepage totals still count every trade in the record. Written into public/track-record/featured.json by scripts/track-record/build-cards.mjs.",
+  "ids": [
+    "2026-02-02-btc-short",
+    "2025-12-17-eth-short",
+    "2025-12-09-gold-short",
+    "2025-12-05-eth-long",
+    "2025-12-03-gold-long",
+    "2025-11-24-eth-short"
+  ]
+}

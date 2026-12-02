@@ -67,7 +67,7 @@ BingX 只提供大約一年的 1 分鐘 K 線，2025-11-20 以前已經拿不到
 - 每筆怎麼重畫寫在 [replays.json](replays.json)（成交方式、實際出場用的目標、套保與手動平倉的時間）。`node scripts/track-record/build-all.mjs [id…]` 建出案例並把重播結果和紀錄比對；65 筆全部一致。
 - 四筆有手寫旁白的案例（11/24 ETH、12/17 ETH、12/30 黃金、03/04 黃金）不在 replays.json，直接改 `public/lab/orderflow/cases/` 裡的腳本。
 - 沒有重畫的 3 筆列在 replays.json 的 `skipped`，頁面上仍會列出群組原文。09/29 ETH 計畫委託沒觸發，改記為沒成交。
-- `node scripts/track-record/build-cards.mjs` 產生 `public/track-record/cards.json`，頁面 `/track-record/` 讀它（可用 `?s=gold&r=win&m=2026-01` 篩選標的、結果與月份，預設最新月份），同時產生首頁用的 `latest.json`（統計和最新三筆，原樣呈現，停損也放）；`node scripts/track-record/render-list.mjs` 重新產生 [TRADES.md](TRADES.md)。
+- `node scripts/track-record/build-cards.mjs` 產生 `public/track-record/cards.json`，頁面 `/track-record/` 讀它（可用 `?s=gold&r=win&m=2026-01` 篩選標的、結果與月份，預設最新月份），同時產生首頁用的 `featured.json`（統計和 [featured.json](featured.json) 指定的六筆：挑開單邏輯寫得最完整的，不看結果，停損、保本照樣放）；`node scripts/track-record/render-list.mjs` 重新產生 [TRADES.md](TRADES.md)。
 - 案例資料共約 20 MB（`public/lab/orderflow/cases/t-*.data.json`），commit 前要決定放 repo 還是 R2。
 
 ## K 線檢查
@@ -105,4 +105,4 @@ node scripts/track-record/build-cards.mjs        # again, to put the analysis on
 
 ## 當時的截圖（本人整理）
 
-[screenshots/](screenshots/) 是站長 2026-12-03 在 LINE 整理用聊天室貼的原圖（TradingView 手機截圖與一張 Footprint），檔名是卡片 id 加序號（`2025-12-16-gold-short-1.jpg`），共 17 筆 27 張。聊天室已預定刪除，這裡是唯一的副本。同時整理的文字邏輯已寫進 trades.json（`"source": "owner"`）。網站目前還沒有顯示這些圖。
+[screenshots/](screenshots/) 是站長 2026-12-03 在 LINE 整理用聊天室貼的原圖（TradingView 手機截圖與一張 Footprint），檔名是卡片 id 加序號（`2025-12-16-gold-short-1.jpg`），共 17 筆 27 張。聊天室已預定刪除，這裡是唯一的副本。同時整理的文字邏輯已寫進 trades.json（`"source": "owner"`）。網站不直接放這些圖；圖上的區塊和價位改寫在 [screenshot-marks.json](screenshot-marks.json)（從截圖刻度讀出，對齊 BingX／Binance 的價差和時間），`build-cards.mjs` 把它們畫回該筆的真實 K 線，取代程式依規則找的區塊。11/02 的截圖是 4H 箱型區間，離那筆的圖太遠，沒有畫。

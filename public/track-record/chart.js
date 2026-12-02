@@ -1,6 +1,7 @@
 // The trade chart shared by the track record page and the homepage: the real minutes around one
 // trade with its entry, stop, target, partial closes and exit. `compact` drops the price axis, time
-// labels and zones for the small homepage cards.
+// labels and the rule-drawn zones for the small homepage cards; zones from the owner's screenshots
+// stay, without their labels.
 
 export const MINUTE = 60_000;
 export const C = { bg: "#05090f", grid: "rgba(120,160,190,0.08)", text: "#c4d0d6", dim: "#73899c", up: "#78e1d5", down: "#f09a5a", gold: "#e8bd7d", white: "#edf2ed" };
@@ -25,6 +26,69 @@ function group(bars, step) {
   return [...out.values()];
 }
 
+// Colours follow the SMC indicator on the owner's TradingView: bearish zones red, bullish blue,
+// FVGs green/orange.
+const ZONE = {
+  "ob-bear": ["rgba(240,110,110,0.13)", "rgba(240,110,110,0.5)"],
+  "ob-bull": ["rgba(90,140,235,0.16)", "rgba(120,160,240,0.55)"],
+  "fvg-bull": ["rgba(120,225,150,0.12)", "rgba(120,225,150,0.5)"],
+  "fvg-bear": ["rgba(240,154,90,0.12)", "rgba(240,154,90,0.5)"],
+};
+const LEVEL = { bull: "rgba(120,225,213,0.85)", bear: "rgba(240,120,120,0.85)", neutral: "rgba(237,242,237,0.7)" };
+
+/** What the owner's screenshot of the setup shows (data/track-record/screenshot-marks.json), on the real bars. */
+function drawMarked(ctx, drawn, { x, y, top, bottom, plotW, endX, compact }) {
+  const clampX = (v) => Math.max(0, Math.min(plotW, v));
+  const tags = [];
+  const tag = (text, tx, ty, color) => {
+    if (compact || !text) return;
+    const w = ctx.measureText(text).width;
+    const r = { x: Math.max(2, Math.min(tx, plotW - w - 4)), y: ty, w, h: 12 };
+    for (let n = 0; n < 8 && tags.some((p) => r.x < p.x + p.w + 6 && p.x < r.x + r.w + 6 && r.y < p.y + p.h && p.y < r.y + r.h); n++) r.y += 13;
+    tags.push(r);
+    ctx.fillStyle = color;
+    ctx.fillText(text, r.x, r.y + 10);
+  };
+  ctx.lineWidth = 1;
+  for (const z of drawn.zones) {
+    const [fill, stroke] = ZONE[`${z.kind}-${z.dir}`] ?? ZONE["ob-bear"];
+    const zx = clampX(x(z.t));
+    const ex = z.t1 ? clampX(x(z.t1)) : endX;
+    const ya = Math.max(top, y(z.hi));
+    const yb = Math.min(bottom, y(z.lo));
+    if (yb <= ya || ex <= zx) continue;
+    ctx.fillStyle = fill;
+    ctx.fillRect(zx, ya, ex - zx, yb - ya);
+    ctx.strokeStyle = stroke;
+    ctx.strokeRect(Math.round(zx) + 0.5, Math.round(ya) + 0.5, Math.round(ex - zx), Math.round(yb - ya));
+    tag(z.label, zx + 4, ya + 1, stroke);
+  }
+  for (const l of drawn.levels) {
+    const lx = clampX(x(l.t));
+    const ex = l.t1 ? clampX(x(l.t1)) : endX;
+    const ly = Math.round(y(l.price)) + 0.5;
+    if (ex <= lx || ly < top || ly > bottom) continue;
+    ctx.strokeStyle = LEVEL[l.dir] ?? LEVEL.neutral;
+    ctx.setLineDash(l.dash === false ? [] : [4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(lx, ly);
+    ctx.lineTo(ex, ly);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    tag(l.label, lx + 4, l.below ? ly + 2 : ly - 14, LEVEL[l.dir] ?? LEVEL.neutral);
+  }
+  for (const l of drawn.lines) {
+    ctx.strokeStyle = "rgba(237,242,237,0.8)";
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(x(l.a[0]), y(l.a[1]));
+    ctx.lineTo(x(l.b[0]), y(l.b[1]));
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    tag(l.label, x(l.a[0]) + 4, y(l.a[1]) - 14, C.text);
+  }
+}
+
 export function drawTrade(canvas, card, { compact = false } = {}) {
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth;
@@ -44,7 +108,9 @@ export function drawTrade(canvas, card, { compact = false } = {}) {
   const top = compact ? 8 : 12;
   const bottom = H - (compact ? 8 : 22);
   const target = card.legs.at(-1).target;
-  const prices = [...bars.flatMap((b) => [b[2], b[3]]), card.entry, card.stop, card.legs[0].target, target];
+  const drawn = card.drawn;
+  const drawnPrices = drawn ? [...drawn.zones.flatMap((z) => [z.lo, z.hi]), ...drawn.levels.map((l) => l.price), ...drawn.lines.flatMap((l) => [l.a[1], l.b[1]])] : [];
+  const prices = [...bars.flatMap((b) => [b[2], b[3]]), card.entry, card.stop, card.legs[0].target, target, ...drawnPrices];
   let lo = Math.min(...prices);
   let hi = Math.max(...prices);
   const pad = (hi - lo) * 0.06;
@@ -106,7 +172,8 @@ export function drawTrade(canvas, card, { compact = false } = {}) {
   const TF = { 1: "1m", 5: "5m", 15: "15m", 60: "1h" };
   const KIND = { ob: "OB", fvg: "FVG", ifvg: "iFVG" };
   ctx.font = "10.5px 'JetBrains Mono Variable', ui-monospace, monospace";
-  const zones = compact ? [] : ((card.analysis ?? card.marks)?.zones ?? []);
+  // Trades with the owner's screenshots draw what those screenshots show instead (drawMarked).
+  const zones = compact || drawn ? [] : ((card.analysis ?? card.marks)?.zones ?? []);
   // Labels step right, then down, past the ones already placed, and stay left of the entry.
   const placed = [];
   const label = (text, x1, y1, color) => {
@@ -151,6 +218,8 @@ export function drawTrade(canvas, card, { compact = false } = {}) {
     const low = card.side === "long";
     label(`${TF[s.tf]} ${s.eq ? (low ? "EQL" : "EQH") : low ? "掃低" : "掃高"}`, sx + 4, sy + (low ? 3 : -15), C.text);
   }
+  // Zones and levels with no end run to the exit, not across the minutes after it.
+  if (drawn) drawMarked(ctx, drawn, { x, y, top, bottom, plotW, endX: x1, compact });
 
   // Candles.
   const bw = Math.max(1, Math.min(9, slot * 0.62));

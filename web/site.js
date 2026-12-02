@@ -1,7 +1,6 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { initAll, initReveal, motionOff } from "../public/mb.js";
-import { initCaseWall } from "./case-wall.js";
 import { initLiveFilm } from "./live-film.js";
 import { initRecordWall } from "./record-wall.js";
 import { markets } from "./market-data.js";
@@ -12,10 +11,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
 
 initAll();
-// The case cards are built after initAll(), so they need their own reveal pass.
-initCaseWall({ motionOff });
 initLiveFilm({ motionOff });
-initReveal($("[data-case-wall]") ?? undefined);
+// The trade cards are built after initAll(), so they need their own reveal pass.
 initRecordWall({ onBuilt: (wall) => initReveal(wall) });
 
 // ---------------- motion preference ----------------
