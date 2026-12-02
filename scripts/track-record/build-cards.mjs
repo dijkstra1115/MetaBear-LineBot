@@ -8,9 +8,10 @@
 // redrawn by the same rules.
 //
 //   node scripts/track-record/build-cards.mjs
-import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, rm } from "node:fs/promises";
 import { Player, exitLabel, prepare } from "../../public/lab/orderflow/replay.js";
 import { inRecord } from "./published.mjs";
+import { loadBars } from "./bars.mjs";
 
 globalThis.performance ??= { now: () => 0 };
 const MINUTE = 60_000;
@@ -20,6 +21,21 @@ const { trades } = JSON.parse(await readFile(new URL("data/track-record/trades.j
 const byId = new Map(trades.map((t) => [t.id, t]));
 const setups = await readFile(new URL("data/track-record/setup-analysis.json", root), "utf8").then(JSON.parse, () => ({ trades: {} }));
 const MARKET = { ETH: "eth", BTC: "btc", SOL: "sol", GOLD: "xau" };
+// What the owner's own screenshots of a setup show, read off them by hand (times Taipei, prices as
+// TradingView showed them; `offset` is TradingView minus the chart's source).
+const { trades: shotMarks } = JSON.parse(await readFile(new URL("data/track-record/screenshot-marks.json", root), "utf8"));
+const taipeiAt = (s) => Date.parse(`${s}:00+08:00`);
+function drawnOf(m) {
+  const off = m.offset ?? 0;
+  const t = (s) => (s ? taipeiAt(s) : null);
+  return {
+    offset: off,
+    shots: m.shots,
+    zones: (m.zones ?? []).map((z) => ({ ...z, t: t(z.t), t1: t(z.t1), lo: z.lo - off, hi: z.hi - off })),
+    levels: (m.levels ?? []).map((l) => ({ ...l, t: t(l.t), t1: t(l.t1), price: l.price - off })),
+    lines: (m.lines ?? []).map((l) => ({ ...l, a: [t(l.a[0]), l.a[1] - off], b: [t(l.b[0]), l.b[1] - off] })),
+  };
+}
 const fmt = (p) => p.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const hm = (t) => new Date(t + 8 * 3_600_000).toISOString().slice(11, 16);
 
@@ -92,6 +108,15 @@ for (const file of (await readdir(casesDir)).filter((f) => /^t-.*\.json$/.test(f
   const logic = trade.logic.filter((l) => l.match === "direct" || l.match === "likely");
   const rows = await minutesOf(raw, prepared);
   const exit = p.exit && { t: p.exit.t, price: p.exit.price, label: exitLabel(p.exit), r: Math.round(p.exit.r * 100) / 100, pct: Math.round(((p.exit.r * p.risk) / p.entry) * 10_000) / 100 };
+  // A chart drawn from the owner's screenshot starts where that screenshot's zones formed; minutes
+  // before the case data come from the same source's saved klines.
+  const marked = shotMarks[trade.id];
+  const chartFrom = marked?.from ? taipeiAt(marked.from) : p.openT - 60 * MINUTE;
+  let chartRows = rows;
+  if (rows.length && chartFrom < rows[0][0]) {
+    const early = await loadBars(trade.symbol, raw.source, chartFrom, rows[0][0]);
+    chartRows = [...early.map((b) => [b.t, b.o, b.h, b.l, b.c]), ...rows];
+  }
   cards.push({
     id: trade.id,
     case: file.replace(/\.json$/, ""),
@@ -114,8 +139,10 @@ for (const file of (await readdir(casesDir)).filter((f) => /^t-.*\.json$/.test(f
     analysis: logic.length ? null : (setups.trades[trade.id] ?? null),
     marks: logic.length ? (setups.logic?.[trade.id] ?? null) : null,
     notes: script.notes ?? [],
-    // Minutes for the card's chart: an hour before the entry to 20 minutes after the exit.
-    bars: rows.filter((r) => r[0] >= p.openT - 60 * MINUTE && r[0] <= (exit?.t ?? raw.end) + 20 * MINUTE).map((r) => r.slice(0, 5)),
+    drawn: marked ? drawnOf(marked) : null,
+    // Minutes for the card's chart: an hour before the entry (or from where the screenshot's zones
+    // formed) to 20 minutes after the exit.
+    bars: chartRows.filter((r) => r[0] >= chartFrom && r[0] <= (exit?.t ?? raw.end) + 20 * MINUTE).map((r) => r.slice(0, 5)),
   });
 }
 // Trades that could not be redrawn still get listed, with the reason.
@@ -148,12 +175,17 @@ const stats = {
 const dir = new URL("public/track-record/", root);
 await mkdir(dir, { recursive: true });
 await writeFile(new URL("cards.json", dir), JSON.stringify({ stats, cards, skipped, setupValidation: setups.validation ? { ...setups.validation, trades: setups.validatedTrades } : null }));
-// The homepage shows the newest trades as they are, stops included: only what its small charts
-// and captions need, so it does not load the whole record.
-const latest = [...cards]
-  .sort((a, b) => b.posted.localeCompare(a.posted))
-  .slice(0, 3)
-  .map(({ id, symbol, side, posted, entry, stop, openT, legs, fills, exit, logic, bars }) => ({ id, symbol, side, posted, entry, stop, openT, legs, fills, exit, logic: logic[0]?.text ?? null, bars }));
-await writeFile(new URL("latest.json", dir), JSON.stringify({ stats, cards: latest }));
+// The homepage shows the trades whose opening logic is written out most fully (data/track-record/
+// featured.json), stops included: only what its small charts and captions need.
+const { ids: featuredIds } = JSON.parse(await readFile(new URL("data/track-record/featured.json", root), "utf8"));
+const featured = featuredIds.map((id) => {
+  const card = cards.find((c) => c.id === id);
+  if (!card) throw new Error(`featured.json: ${id} is not a published card`);
+  if (!card.logic.length) throw new Error(`featured.json: ${id} has no opening logic`);
+  const { symbol, side, posted, entry, stop, openT, legs, fills, exit, logic, drawn, bars } = card;
+  return { id, symbol, side, posted, entry, stop, openT, legs, fills, exit, logic: logic[0].text, drawn, bars };
+});
+await rm(new URL("latest.json", dir), { force: true });
+await writeFile(new URL("featured.json", dir), JSON.stringify({ stats, cards: featured }));
 console.log(stats);
 for (const c of cards) console.log(c.id, c.exit?.label, c.exit?.r, `${c.bars.length} bars`, c.facts.length ? `${c.facts.length} facts` : `${c.logic.length} logic`);

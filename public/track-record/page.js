@@ -55,7 +55,7 @@ function render(card) {
         const when = l.source === "owner" ? "本人整理的開單理由" : lt > posted ? `開單後 ${taipei(lt)} 補充` : `${taipei(lt)} 開單前`;
         return el("blockquote", { class: "tr-quote" }, el("span", { class: "tr-meta" }, `${when}${MATCH[l.match] ?? ""}`), l.text);
       }),
-      ...(card.marks?.lines.length ? [el("div", { class: "tr-facts" }, ...marksOf(card))] : []),
+      ...(card.drawn ? [el("div", { class: "tr-facts" }, ...drawnOf(card))] : card.marks?.lines.length ? [el("div", { class: "tr-facts" }, ...marksOf(card))] : []),
     );
   } else {
     logic = el(
@@ -66,6 +66,7 @@ function render(card) {
       el("h4", {}, "盤面紀錄"),
       el("p", {}, "以下依真實數據描述當時發生了什麼，不是開單理由。"),
       el("ul", {}, ...card.facts.map((f) => el("li", {}, f))),
+      ...(card.drawn ? drawnOf(card) : []),
       ...(card.analysis ? analysisOf(card) : []),
     );
   }
@@ -88,6 +89,19 @@ function analysisOf(card) {
   }
   if (a.historyDays < 5) out.push(el("p", {}, `這筆只取得進場前 ${a.historyDays} 天的 K 線，大時區的結構可能和當時圖上看到的不同。`));
   return out;
+}
+
+/** The chart's zones and levels as the owner's own screenshot of the setup showed them. */
+function drawnOf(card) {
+  const d = card.drawn;
+  const gold = card.symbol === "GOLD";
+  const shift = !gold ? "" : Math.abs(d.offset) < 0.3 ? "，和 BingX 幾乎沒有價差" : `，比 BingX ${d.offset > 0 ? "高" : "低"}約 ${fmt(Math.abs(d.offset))} 點，已對齊`;
+  const items = [...d.zones, ...d.levels, ...d.lines].map((m) => m.label).filter(Boolean);
+  return [
+    el("h4", {}, "圖上標示"),
+    el("p", {}, `依本人當時的 TradingView 截圖，把截圖上的區塊和價位畫回真實 K 線${gold ? `。截圖用的是 TradingView 的黃金差價合約${shift}` : ""}。位置是從截圖刻度讀出來的，可能差一兩個點。`),
+    ...(items.length ? [el("ul", {}, ...items.map((t) => el("li", {}, t)))] : []),
+  ];
 }
 
 /** The zones and levels the recorded logic names, as the same rules redraw them on the chart. */

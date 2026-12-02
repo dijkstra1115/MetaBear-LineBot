@@ -5,10 +5,11 @@ import { buildMotionPages } from "./build-motion-pages.mjs";
 
 await buildMotionPages();
 await buildAcademy();
-// Homepage: ES modules with code splitting so Three.js loads as its own chunk.
+// Homepage and the academy's strategy replays: ES modules with code splitting so Three.js loads
+// as its own chunk and the two share the replay code.
 await rm("public/js", { recursive: true, force: true });
 await build({
-  entryPoints: ["web/site.js"],
+  entryPoints: ["web/site.js", "web/academy-cases.js"],
   outdir: "public/js",
   bundle: true,
   splitting: true,

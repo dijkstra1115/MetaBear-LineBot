@@ -1,6 +1,6 @@
-// Homepage: the point group's newest trades as they are, stops included, each drawn on its real
-// minutes and linking to its card on /track-record/. Data: /track-record/latest.json from
-// scripts/track-record/build-cards.mjs.
+// Homepage: the point group's trades whose opening logic is written out most fully, stops included,
+// each drawn on its real minutes and linking to its card on /track-record/. Data:
+// /track-record/featured.json from scripts/track-record/build-cards.mjs (picks in data/track-record/featured.json).
 import { drawTrade, signed, taipei } from "../public/track-record/chart.js";
 
 const NAME = { GOLD: "黃金", BTC: "BTC", ETH: "ETH", SOL: "SOL" };
@@ -16,7 +16,7 @@ export async function initRecordWall({ onBuilt }) {
   if (!wall) return;
   let data;
   try {
-    const res = await fetch("/track-record/latest.json", { cache: "no-cache" });
+    const res = await fetch("/track-record/featured.json", { cache: "no-cache" });
     if (!res.ok) throw new Error(String(res.status));
     data = await res.json();
   } catch {
@@ -36,6 +36,7 @@ export async function initRecordWall({ onBuilt }) {
     head.append(
       title,
       el("p", "record-counts", `${day(st.from)}–${day(st.to)} · ${st.trades} 筆：${st.wins} 勝 ${st.losses} 負 ${st.breakeven} 保本（勝率不含保本）`),
+      el("p", "record-pick", `下面是開單邏輯寫得最完整的 ${data.cards.length} 筆，照邏輯挑、不看結果，停損與保本照樣放；上面的成績算全部 ${st.trades} 筆。`),
     );
     head.hidden = false;
   }

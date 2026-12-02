@@ -1,0 +1,190 @@
+{
+  "about": "What the owner's TradingView screenshots of a setup show (data/track-record/screenshots/), read off them by hand and placed on the card's real bars by scripts/track-record/build-cards.mjs. Times are Taipei; prices are as TradingView showed them, and `offset` is TradingView minus the chart's source (BingX for gold, Binance for crypto), checked against swing highs and lows both show. `from` starts the chart where the zones formed. zones: kind ob|fvg, dir bull|bear, t (formed) and t1 (optional end). levels: dir bull|bear|neutral, t to t1 (or the right edge), dash false for a solid line, below to put the label under it. lines: a and b as [time, price]. 2025-11-02-eth-long is left out: its screenshot is a 4H range (support about 3,671, top about 4,287), too far from the trade to draw on its chart.",
+  "trades": {
+    "2025-11-21-gold-long": {
+      "shots": ["2025-11-21-gold-long-1.jpg"],
+      "offset": 0,
+      "from": "2025-11-21T07:00",
+      "zones": [
+        { "kind": "ob", "dir": "bull", "tf": 15, "lo": 4029.0, "hi": 4035.2, "t": "2025-11-21T07:00", "label": "15m 看漲 OB（進場）" },
+        { "kind": "ob", "dir": "bear", "tf": 15, "lo": 4074.0, "hi": 4088.9, "t": "2025-11-21T08:15", "label": "15m 看跌 OB" }
+      ],
+      "levels": [{ "price": 4038.4, "dir": "neutral", "t": "2025-11-21T07:00", "t1": "2025-11-21T14:28", "label": "多次支撐 4,038（下方流動性），14:28 被獵取", "below": true }]
+    },
+    "2025-12-09-gold-short": {
+      "shots": ["2025-12-09-gold-short-1.jpg"],
+      "offset": 0,
+      "from": "2025-12-08T20:00",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 5, "lo": 4208.6, "hi": 4215.5, "t": "2025-12-08T20:45", "label": "5m 看跌 OB（止損放上方）" },
+        { "kind": "ob", "dir": "bull", "tf": 5, "lo": 4185.7, "hi": 4191.0, "t": "2025-12-09T10:30", "label": "5m 看漲 OB" }
+      ],
+      "levels": [
+        { "price": 4191.75, "dir": "bear", "t": "2025-12-08T20:00", "t1": "2025-12-08T23:05", "label": "BOS", "below": true },
+        { "price": 4197.5, "dir": "neutral", "t": "2025-12-09T00:30", "t1": "2025-12-09T11:20", "label": "EQH，11:20 被獵取" },
+        { "price": 4184.0, "dir": "bull", "t": "2025-12-09T02:30", "label": "Strong Low", "below": true }
+      ]
+    },
+    "2025-12-16-gold-short": {
+      "shots": ["2025-12-16-gold-short-1.jpg", "2025-12-16-gold-short-2.jpg"],
+      "offset": 0,
+      "from": "2025-12-16T13:00",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 5, "lo": 4288.0, "hi": 4292.2, "t": "2025-12-16T13:05", "label": "5m 看跌 OB" },
+        { "kind": "ob", "dir": "bear", "tf": 1, "lo": 4288.9, "hi": 4290.5, "t": "2025-12-16T14:58", "label": "1m 看跌 OB（與 5m 重疊）" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4279.2, "hi": 4281.5, "t": "2025-12-16T15:27", "label": "1m 看漲 OB" }
+      ],
+      "levels": [
+        { "price": 4292.2, "dir": "bear", "t": "2025-12-16T14:49", "label": "Strong High" },
+        { "price": 4288.5, "dir": "neutral", "t": "2025-12-16T15:41", "t1": "2025-12-16T16:03", "label": "1m EQH，16:03 被獵取", "below": true }
+      ]
+    },
+    "2025-12-18-gold-short": {
+      "shots": ["2025-12-18-gold-short-1.jpg", "2025-12-18-gold-short-2.jpg"],
+      "offset": 0,
+      "from": "2025-12-18T05:00",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 5, "lo": 4343.9, "hi": 4346.3, "t": "2025-12-18T05:20", "label": "5m 看跌 OB" },
+        { "kind": "ob", "dir": "bear", "tf": 15, "lo": 4338.1, "hi": 4342.8, "t": "2025-12-18T08:20", "label": "15m／5m 看跌 OB 重疊" },
+        { "kind": "ob", "dir": "bull", "tf": 5, "lo": 4314.8, "hi": 4321.8, "t": "2025-12-18T05:00", "label": "5m 看漲 OB（出場區）" }
+      ],
+      "levels": [
+        { "price": 4337.6, "dir": "neutral", "t": "2025-12-18T10:20", "t1": "2025-12-18T13:20", "label": "EQH（10:20、13:15 兩次頂）" },
+        { "price": 4324.2, "dir": "bull", "t": "2025-12-18T09:30", "label": "Weak Low", "below": true }
+      ]
+    },
+    "2025-12-19-gold-long": {
+      "shots": ["2025-12-19-gold-long-1.jpg"],
+      "offset": -0.5,
+      "from": "2025-12-19T08:00",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 1, "lo": 4324.3, "hi": 4328.3, "t": "2025-12-19T09:17", "label": "1m 看跌 OB" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4316.6, "hi": 4317.7, "t": "2025-12-19T12:29", "label": "1m 看漲 OB（回踩）" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4312.5, "hi": 4315.4, "t": "2025-12-19T11:23", "label": "1m 看漲 OB" }
+      ],
+      "lines": [
+        { "a": ["2025-12-19T08:15", 4331.7], "b": ["2025-12-19T14:32", 4316.5], "label": "三角收斂上緣" },
+        { "a": ["2025-12-19T09:10", 4308.0], "b": ["2025-12-19T13:40", 4319.9], "label": "三角收斂下緣" }
+      ]
+    },
+    "2025-12-24-eth-short": {
+      "shots": ["2025-12-24-eth-short-1.jpg"],
+      "offset": -0.5,
+      "from": "2025-12-23T19:00",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 5, "lo": 2972.0, "hi": 2977.7, "t": "2025-12-23T19:00", "label": "5m 看跌 OB" },
+        { "kind": "ob", "dir": "bear", "tf": 5, "lo": 2955.0, "hi": 2964.1, "t": "2025-12-24T01:07", "label": "5m 看跌 OB" }
+      ],
+      "levels": [
+        { "price": 2973.8, "dir": "neutral", "t": "2025-12-23T19:17", "t1": "2025-12-24T04:40", "label": "Strong High，04:40 被獵取" },
+        { "price": 2964.5, "dir": "bear", "t": "2025-12-24T00:26", "t1": "2025-12-24T01:07", "label": "EQH" },
+        { "price": 2899.8, "dir": "bull", "t": "2025-12-23T22:57", "label": "Weak Low（下方流動性）", "below": true }
+      ]
+    },
+    "2025-12-25-eth-short": {
+      "shots": ["2025-12-25-eth-short-1.jpg", "2025-12-25-eth-short-2.jpg", "2025-12-25-eth-short-3.jpg"],
+      "offset": 0,
+      "from": "2025-12-25T06:00",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 15, "lo": 2968.0, "hi": 2976.3, "t": "2025-12-25T06:00", "label": "15m 看跌 OB" },
+        { "kind": "ob", "dir": "bull", "tf": 15, "lo": 2911.0, "hi": 2921.1, "t": "2025-12-25T18:30", "label": "15m 看漲 OB（出場區）" }
+      ],
+      "levels": [{ "price": 2962.7, "dir": "neutral", "t": "2025-12-25T06:10", "t1": "2025-12-25T23:40", "label": "上方流動性（06:00 高點），23:40 被獵取", "below": true }]
+    },
+    "2025-12-30-gold-long": {
+      "shots": ["2025-12-30-gold-long-1.jpg", "2025-12-30-gold-long-2.jpg"],
+      "offset": -0.8,
+      "from": "2025-12-30T09:30",
+      "zones": [
+        { "kind": "fvg", "dir": "bull", "tf": 5, "lo": 4337.4, "hi": 4342.8, "t": "2025-12-30T09:40", "t1": "2025-12-30T14:30", "label": "5m 看漲 FVG（止損放上緣）" },
+        { "kind": "ob", "dir": "bull", "tf": 5, "lo": 4344.9, "hi": 4353.1, "t": "2025-12-30T10:35", "label": "5m 看漲 OB" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4348.3, "hi": 4351.7, "t": "2025-12-30T12:30", "label": "1m 看漲 OB（與 5m 重疊）" },
+        { "kind": "ob", "dir": "bear", "tf": 1, "lo": 4370.4, "hi": 4373.8, "t": "2025-12-30T16:11", "label": "1m 看跌 OB（目標）" }
+      ],
+      "levels": [{ "price": 4360.0, "dir": "neutral", "t": "2025-12-30T14:30", "t1": "2025-12-30T16:27", "label": "EQL，16:27 被獵取" }]
+    },
+    "2026-01-05-gold-long-b": {
+      "shots": ["2026-01-05-gold-long-b-1.jpg", "2026-01-05-gold-long-b-2.jpg", "2026-01-05-gold-long-b-3.jpg"],
+      "offset": -0.3,
+      "from": "2026-01-05T11:30",
+      "zones": [
+        { "kind": "ob", "dir": "bull", "tf": 15, "lo": 4396.7, "hi": 4404.1, "t": "2026-01-05T11:48", "label": "15m 看漲 OB" },
+        { "kind": "ob", "dir": "bull", "tf": 5, "lo": 4400.7, "hi": 4407.3, "t": "2026-01-05T13:45", "label": "5m 看漲 OB（與 15m 重疊）" }
+      ],
+      "levels": [{ "price": 4408.0, "dir": "neutral", "t": "2026-01-05T13:30", "t1": "2026-01-05T13:44", "label": "1m 前低，13:44 被獵取" }]
+    },
+    "2026-01-14-gold-long": {
+      "shots": ["2026-01-14-gold-long-1.jpg"],
+      "offset": -0.3,
+      "from": "2026-01-14T11:30",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 1, "lo": 4636.5, "hi": 4639.6, "t": "2026-01-14T13:32", "label": "1m 看跌 OB" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4627.5, "hi": 4629.4, "t": "2026-01-14T17:45", "label": "1m 看漲 OB" }
+      ],
+      "levels": [{ "price": 4621.2, "dir": "bull", "t": "2026-01-14T16:27", "label": "Strong Low", "below": true }],
+      "lines": [
+        { "a": ["2026-01-14T13:00", 4639.7], "b": ["2026-01-14T19:20", 4639.7], "label": "上升三角：上緣 4,640 三次測試" },
+        { "a": ["2026-01-14T11:30", 4613.1], "b": ["2026-01-14T19:20", 4629.3], "label": "上升三角：低點墊高" }
+      ]
+    },
+    "2026-01-23-gold-long-a": {
+      "shots": ["2026-01-23-gold-long-a-1.jpg", "2026-01-23-gold-long-a-2.jpg", "2026-01-23-gold-long-a-3.jpg"],
+      "offset": -0.4,
+      "from": "2026-01-23T11:00",
+      "zones": [
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4945.0, "hi": 4949.8, "t": "2026-01-23T11:44", "label": "1m 看漲 OB（差一點沒摸到）" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4950.4, "hi": 4952.0, "t": "2026-01-23T12:28", "label": "1m 看漲 OB" }
+      ],
+      "levels": [{ "price": 4950.9, "dir": "neutral", "t": "2026-01-23T12:05", "t1": "2026-01-23T12:20", "label": "1m 前低，12:20 被獵取" }]
+    },
+    "2026-02-02-btc-short": {
+      "shots": ["2026-02-02-btc-short-1.jpg"],
+      "offset": 0,
+      "from": "2026-02-02T17:00",
+      "levels": [{ "price": 77815.8, "dir": "bear", "t": "2026-02-02T18:00", "t1": "2026-02-02T18:57", "label": "18:00 高點：不平衡的大量買單被限價賣單吃掉", "dash": false }]
+    },
+    "2026-02-13-gold-long": {
+      "shots": ["2026-02-13-gold-long-1.jpg", "2026-02-13-gold-long-2.jpg"],
+      "offset": -0.8,
+      "from": "2026-02-13T13:00",
+      "zones": [{ "kind": "fvg", "dir": "bull", "tf": 15, "lo": 4920.1, "hi": 4933.6, "t": "2026-02-13T13:00", "t1": "2026-02-13T20:45", "label": "15m 看漲 FVG" }],
+      "levels": [{ "price": 4944.0, "dir": "neutral", "t": "2026-02-13T13:43", "t1": "2026-02-13T19:05", "label": "前低（下方流動性），19:05 起被獵取", "below": true }]
+    },
+    "2026-02-17-gold-long": {
+      "shots": ["2026-02-17-gold-long-1.jpg"],
+      "offset": 0,
+      "from": "2026-02-17T15:30",
+      "zones": [
+        { "kind": "fvg", "dir": "bull", "tf": 1, "lo": 4914.3, "hi": 4916.4, "t": "2026-02-17T15:38", "t1": "2026-02-17T16:29", "label": "1m 看漲 FVG" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4914.7, "hi": 4917.4, "t": "2026-02-17T16:01", "label": "1m 看漲 OB" }
+      ],
+      "levels": [{ "price": 4914.5, "dir": "bull", "t": "2026-02-17T15:50", "t1": "2026-02-17T15:59", "label": "EQL", "below": true }]
+    },
+    "2026-02-18-gold-long": {
+      "shots": ["2026-02-18-gold-long-1.jpg"],
+      "offset": 0,
+      "from": "2026-02-18T16:45",
+      "zones": [
+        { "kind": "ob", "dir": "bear", "tf": 1, "lo": 4924.9, "hi": 4926.9, "t": "2026-02-18T16:45", "label": "1m 看跌 OB" },
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 4912.7, "hi": 4916.4, "t": "2026-02-18T17:18", "label": "1m 看漲 OB" }
+      ],
+      "levels": [
+        { "price": 4923.0, "dir": "bear", "t": "2026-02-18T17:25", "t1": "2026-02-18T17:32", "label": "EQH" },
+        { "price": 4912.6, "dir": "bull", "t": "2026-02-18T17:07", "label": "EQL", "below": true }
+      ]
+    },
+    "2026-02-24-gold-long": {
+      "shots": ["2026-02-24-gold-long-1.jpg"],
+      "offset": 0,
+      "from": "2026-02-24T12:00",
+      "zones": [
+        { "kind": "ob", "dir": "bull", "tf": 1, "lo": 5163.6, "hi": 5167.3, "t": "2026-02-24T13:01", "label": "1m 看漲 OB（回補進場）" },
+        { "kind": "ob", "dir": "bear", "tf": 1, "lo": 5172.5, "hi": 5175.3, "t": "2026-02-24T13:21", "label": "1m 看跌 OB" }
+      ],
+      "levels": [
+        { "price": 5175.8, "dir": "bear", "t": "2026-02-24T12:15", "label": "上方流動性（12:15、13:15 高點）" },
+        { "price": 5160.4, "dir": "bull", "t": "2026-02-24T12:00", "label": "下方流動性（止損放下方）", "below": true }
+      ]
+    }
+  }
+}

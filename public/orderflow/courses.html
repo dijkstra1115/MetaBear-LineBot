@@ -13,8 +13,10 @@
     <link rel="stylesheet" href="./motion/fonts/fonts.css" />
     <link rel="stylesheet" href="/mb.css" />
     <link rel="stylesheet" href="./academy-map.css" />
+    <link rel="stylesheet" href="/case-wall.css" />
     <script src="/mb-boot.js"></script>
     <script type="module" src="./academy-map.js"></script>
+    <script type="module" src="/js/academy-cases.js"></script>
   </head>
   <body class="academy-map mb-grain">
     <a class="skip" href="#browse">跳到課程</a>
@@ -288,6 +290,33 @@
     </div>
   </a></div></section><!-- courses:end -->
         </div>
+      </section>
+
+      <section class="replay-section mb-wrap" id="strategy-replays" aria-labelledby="replay-title">
+        <div class="browse-head">
+          <p class="mb-eyebrow"><b>03</b> STRATEGY REPLAY</p>
+          <h2 class="mb-h2" id="replay-title">策略回放</h2>
+          <p class="mb-lead">把策略實戰的規則套到真實行情：挑一段行情，照規則開的每一筆都放上來，停損的也在。點一段看整段影片，再點其中一筆看那一筆的 1 分足跡。</p>
+        </div>
+        <ul class="case-wall" data-case-wall aria-label="策略回放"></ul>
+        <p class="cases-note mb-small">依幣安真實成交資料回放；僅供教學，非投資建議。</p>
+        <dialog class="case-player" data-case-player aria-labelledby="case-player-title">
+          <div class="case-player-inner mb-panel">
+            <button class="case-close" type="button" data-case-close aria-label="關閉">×</button>
+            <video class="case-video" data-case-video controls playsinline preload="none"></video>
+            <div class="case-info">
+              <p class="mb-eyebrow plain" data-case-kicker></p>
+              <h3 class="mb-h3" id="case-player-title" data-case-title></h3>
+              <p class="case-outcome" data-case-outcome></p>
+              <p class="case-label mb-mono">規則</p>
+              <p class="case-rule" data-case-rule></p>
+              <p class="case-label mb-mono">這段的每一筆 · 點一筆看 1 分足跡</p>
+              <ol class="case-trades" data-case-trades></ol>
+              <button class="case-whole" type="button" data-case-whole hidden>▶ 回到整段</button>
+              <p class="mb-small">真實數據回放：幣安 BTCUSDT 永續合約，台灣時間。僅供教學，非投資建議。</p>
+            </div>
+          </div>
+        </dialog>
       </section>
 
       <aside class="map-note mb-wrap">

@@ -1,4 +1,4 @@
-// Homepage case wall: one card per stretch (poster, then a muted preview on hover), and a dialog
+// Academy strategy replays: one card per stretch (poster, then a muted preview on hover), and a dialog
 // that plays the stretch's film with every trade the rule took in it, stops included.
 // Cards are built with DOM calls, not HTML strings, because the CSP allows no inline styles.
 import { SEGMENTS } from "./case-wall-data.js";
@@ -23,8 +23,7 @@ export function initCaseWall({ motionOff }) {
   if (!wall || !dialog) return;
   const hoverPreview = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-  // Three stretches, one per rule, leave half the row to the point group's real trades.
-  for (const s of SEGMENTS.slice(0, 3)) {
+  for (const s of SEGMENTS) {
     const li = el("li", "case-item");
     li.setAttribute("data-reveal", "");
     const card = el("button", "case-card mb-spot");
