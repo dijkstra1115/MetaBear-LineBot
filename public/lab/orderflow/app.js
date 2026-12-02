@@ -24,6 +24,8 @@ import { bubbleRadius, countdown, eventMark, mergePrints, stackedImbalances } fr
 import { hitDrawing, indexAt, loadDrawings, newId, rangeOf, rangeProfile, saveDrawings, timeAt } from "./drawings.js";
 import { FILTERS, cardOf, detailOf, filterGroups, groupEvents, levelPriceOf, nowOf, timeOf } from "./narrate.js";
 import { chapterCard, chapterStory, chaptersOf, findChapter } from "./chapters.js";
+import { EMA_DEFAULTS, MACD_DEFAULTS, ema, macd, parsePeriods } from "./studies.js";
+import { runSmc } from "./smc.js";
 import { START_MS, barsPerSecond, beatAt, beatsOf, fitBarW, focusOf, outroOf, replayParams, windowOf } from "./event-replay.js";
 
 // Cloudflare stretches the API's short max-age to hours in browsers; revalidate every request
@@ -119,7 +121,7 @@ const ctx = canvas.getContext("2d");
 const ui = { tf: $("tf"), tick: $("tick"), mode: $("mode"), unit: $("unit"), printMin: $("print-min"), live: $("live"), readout: $("readout"), status: $("status") };
 
 // Every indicator can be switched on and off; choices persist per browser.
-// [id, where, label, on by default]
+// [id, where, label, on by default, menu group when not `where`]
 const INDICATORS = [
   ["profile", "overlay", "成交量分布", true],
   ["dprofile", "overlay", "Delta 分布（左側）", true],
@@ -149,6 +151,19 @@ const INDICATORS = [
   // Binance publishes top-trader ratios; Bybit has none.
   ...(EX === "binance" || EX === "all" ? [["top", "pane", "大戶持倉比", false]] : []),
   ["imb", "pane", "掛單簿失衡", false],
+  // Classic studies sit in their own group, off by default so the order flow stays the subject.
+  ["ema", "overlay", "EMA", false, "ta"],
+  ["smc", "overlay", "SMC 聰明錢概念", false, "ta"],
+  ["macd", "pane", "MACD（副圖）", false, "ta"],
+];
+// SMC parts as LuxAlgo's indicator names them; all on by default, like its inputs.
+const SMC_PARTS = [
+  ["internal", "內部結構 BOS／CHoCH"],
+  ["swing", "波段結構 BOS／CHoCH"],
+  ["ob", "訂單塊 OB"],
+  ["fvg", "FVG 缺口"],
+  ["eq", "EQH／EQL"],
+  ["hl", "Strong／Weak High、Low"],
 ];
 const PREFS_KEY = "metabear-orderflow-indicators";
 // Panes the viewer can draw as a line or as candles (open = previous close).
@@ -160,7 +175,14 @@ let hadSavedPrefs = false;
 const prefs = (() => {
   // Phones show fewer, larger prints by default so 15-minute bars do not drown in bubbles.
   // heat: the viewer's heatmap colour range in BTC per $10 of price, or null for automatic.
-  const out = { show: Object.fromEntries(INDICATORS.map(([id, , , def]) => [id, def && !(NARROW && NARROW_OFF.has(id))])), printMin: EX === "all" ? (NARROW ? 50 : 25) : NARROW ? 25 : 10, heat: null, style: Object.fromEntries(STYLE_PANES.map((id) => [id, "line"])) };
+  const out = {
+    show: Object.fromEntries(INDICATORS.map(([id, , , def]) => [id, def && !(NARROW && NARROW_OFF.has(id))])),
+    printMin: EX === "all" ? (NARROW ? 50 : 25) : NARROW ? 25 : 10,
+    heat: null,
+    style: Object.fromEntries(STYLE_PANES.map((id) => [id, "line"])),
+    ema: [...EMA_DEFAULTS],
+    smc: Object.fromEntries(SMC_PARTS.map(([id]) => [id, true])),
+  };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null");
     hadSavedPrefs = !!saved?.show;
@@ -170,6 +192,8 @@ const prefs = (() => {
     if (Number(saved?.printMin) >= BTC_PRINT_MIN) out.printMin = Number(saved.printMin);
     if (saved?.heat && saved.heat.lo > 0 && saved.heat.hi > saved.heat.lo) out.heat = { lo: Number(saved.heat.lo), hi: Number(saved.heat.hi) };
     for (const id of STYLE_PANES) if (saved?.style?.[id] === "candles") out.style[id] = "candles";
+    if (Array.isArray(saved?.ema)) out.ema = parsePeriods(saved.ema.join(","));
+    for (const [id] of SMC_PARTS) if (typeof saved?.smc?.[id] === "boolean") out.smc[id] = saved.smc[id];
   } catch {}
   // A shared view shows the sender's indicators without changing this browser's saved choice.
   if (query.has("ind")) {
@@ -692,6 +716,7 @@ const PANES = {
   ratio: { label: () => `多空比（${REF_EX}全體帳戶）`, key: "global" },
   top: { label: () => "大戶持倉比（Binance，多 ÷ 空）", key: "topPos" },
   imb: { label: () => "掛單簿失衡（現價 ±0.25%，買 − 賣）" },
+  macd: { label: () => `MACD ${MACD_DEFAULTS.fast} ${MACD_DEFAULTS.slow} ${MACD_DEFAULTS.signal}` },
 };
 
 // K-bar statistics under the chart, one line each, like the footprint tools' statistics table.
@@ -770,6 +795,7 @@ function draw() {
   for (const id of L.subIds) {
     if (id === "stats") drawStats(L, L.panes.stats, from, to);
     else if (id === "liq") drawLiqPane(L, L.panes.liq, from, to);
+    else if (id === "macd") drawMacd(L, L.panes.macd, from, to);
     else if (PANES[id].key) drawSub(L, L.panes[id], from, to);
     else drawHist(L, L.panes[id], from, to);
   }
@@ -779,6 +805,7 @@ function draw() {
   drawCrosshair(L);
   renderLegend();
   syncPrintControls();
+  syncStudyControls();
   penBar.hidden = penHidden();
 }
 
@@ -886,6 +913,8 @@ function drawPrice(L, from, to) {
   ctx.clip();
   // On candles, prints merge per bar and sit behind the candles; footprint keeps each print in time.
   stackStats = on("stack") ? drawStacks(L, from, to, yOf, showCells) : null;
+  // SMC zones sit behind the candles; its structure lines and labels go on top of them below.
+  if (on("smc")) drawSmcZones(L, from, to, yOf);
   const mergedPrints = on("prints") && !showCells;
   if (mergedPrints) drawPrints(L, from, to, yOf, true);
   for (let i = from; i <= to; i++) {
@@ -941,6 +970,8 @@ function drawPrice(L, from, to) {
   }
   if (on("levels")) drawLevels(L, from, to, yOf);
   if (on("vwap")) drawVwap(L, from, to, yOf);
+  if (on("ema")) drawEma(L, from, to, yOf);
+  if (on("smc")) drawSmcMarks(L, from, to, yOf);
   if (on("prints") && !mergedPrints) drawPrints(L, from, to, yOf);
   if (on("liqmark")) drawLiquidations(L, from, to, yOf);
   if (on("events")) drawEvents(L, from, to, yOf);
@@ -1284,6 +1315,235 @@ function drawVwap(L, from, to, yOf) {
   for (const k of [-2, 2]) path(k, "rgba(196,160,255,0.28)", 1, [2, 4]);
   for (const k of [-1, 1]) path(k, "rgba(196,160,255,0.45)", 1, [5, 4]);
   path(0, "#c4a0ff", 1.6, []);
+}
+
+// ---------- classic studies: EMA, MACD (studies.js) and SMC (smc.js) ----------
+
+const EMA_COLORS = ["#5aa2ff", "#f2b84b", "#c3cbd2", "#d68cf0"];
+const MACD_C = { line: "#5aa2ff", signal: "#f2a14b" };
+// Colours follow the SMC indicator on the owner's TradingView, as the track record draws it
+// (public/track-record/chart.js): bearish order blocks red, bullish blue, FVGs green and orange,
+// bullish structure teal and bearish red.
+const SMC_C = {
+  obBull: ["rgba(90,140,235,0.16)", "rgba(120,160,240,0.5)"],
+  obBear: ["rgba(240,110,110,0.13)", "rgba(240,110,110,0.45)"],
+  fvgBull: ["rgba(120,225,150,0.14)", "rgba(120,225,150,0.45)"],
+  fvgBear: ["rgba(240,154,90,0.14)", "rgba(240,154,90,0.45)"],
+  bull: "rgba(120,225,213,0.85)",
+  bear: "rgba(240,120,120,0.85)",
+};
+const fmtOsc = (v) => {
+  const a = Math.abs(v);
+  return (v < 0 ? "−" : "") + a.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3);
+};
+
+// Studies recompute only when the bars or their settings change; the key covers a new or moving
+// forming bar, older days loaded on the left and a new timeframe.
+const barsKey = (list, n = list.length) => `${ui.tf.value}|${n}|${list[0]?.t}|${list[n - 1]?.t}|${list[n - 1]?.c}`;
+let emaCache = { key: "", series: new Map() };
+function emaSeries() {
+  const key = `${barsKey(bars)}|${prefs.ema.join(",")}`;
+  if (key !== emaCache.key) {
+    const closes = bars.map((b) => b.c);
+    emaCache = { key, series: new Map(prefs.ema.map((p) => [p, ema(closes, p)])) };
+  }
+  return emaCache.series;
+}
+let macdCache = { key: "", m: null };
+function macdSeries() {
+  const key = barsKey(bars);
+  if (key !== macdCache.key) macdCache = { key, m: macd(bars.map((b) => b.c)) };
+  return macdCache.m;
+}
+// The clock the chart stands at: a recorded case's, a story replay's cut, or now.
+const chartNow = () => (replay ? replay.player.t : evReplay ? evReplay.cut : Date.now());
+let smcCache = { key: "", run: null };
+// LuxAlgo's rules run on closed bars only, so the forming bar never draws and removes a break.
+function smcRun() {
+  const now = chartNow();
+  let n = bars.length;
+  while (n > 0 && bars[n - 1].end > now) n--;
+  const key = barsKey(bars, n);
+  if (key !== smcCache.key) smcCache = { key, run: n > 2 ? runSmc(n === bars.length ? bars : bars.slice(0, n)) : null };
+  return smcCache.run;
+}
+
+function drawEma(L, from, to, yOf) {
+  const series = emaSeries();
+  ctx.lineWidth = 1.4;
+  prefs.ema.forEach((p, k) => {
+    const s = series.get(p);
+    if (!s) return;
+    ctx.strokeStyle = EMA_COLORS[k % EMA_COLORS.length];
+    ctx.beginPath();
+    let started = false;
+    for (let i = from; i <= to; i++) {
+      const v = s[i];
+      if (v == null) continue;
+      const x = xOf(i, L) + view.barW / 2;
+      if (started) ctx.lineTo(x, yOf(v));
+      else (ctx.moveTo(x, yOf(v)), (started = true));
+    }
+    ctx.stroke();
+  });
+  ctx.lineWidth = 1;
+}
+
+// Order blocks reach to the right edge until price trades through them; an FVG spans its three
+// bars plus one, and both disappear once mitigated or filled, as on the indicator.
+function drawSmcZones(L, from, to, yOf) {
+  const run = smcRun();
+  if (!run) return;
+  const cx = (i) => xOf(i, L) + view.barW / 2;
+  const box = (x0, x1, top, bottom, [fill, stroke]) => {
+    const xa = Math.max(0, x0);
+    const xb = Math.min(L.plotW, x1);
+    const ya = yOf(top);
+    const yb = yOf(bottom);
+    if (xb <= xa) return;
+    ctx.fillStyle = fill;
+    ctx.fillRect(xa, ya, xb - xa, Math.max(1, yb - ya));
+    ctx.strokeStyle = stroke;
+    ctx.strokeRect(Math.round(xa) + 0.5, Math.round(ya) + 0.5, Math.round(xb - xa), Math.max(1, Math.round(yb - ya)));
+  };
+  ctx.lineWidth = 1;
+  if (prefs.smc.fvg) {
+    for (const f of run.final.fvgs) {
+      if (f.at + 1 < from || f.at - 1 > to) continue;
+      box(cx(f.at - 1), cx(f.at + 1), Math.max(f.top, f.bottom), Math.min(f.top, f.bottom), f.bias > 0 ? SMC_C.fvgBull : SMC_C.fvgBear);
+    }
+  }
+  if (prefs.smc.ob) for (const ob of run.final.obs) if (ob.idx <= to) box(cx(ob.idx), L.plotW, ob.hi, ob.lo, ob.bias > 0 ? SMC_C.obBull : SMC_C.obBear);
+}
+
+// BOS/CHoCH from the broken pivot to the breaking bar (internal dashed and smaller, swing solid),
+// EQH/EQL between the two equal pivots, and the trailing swing high and low named Strong or Weak.
+function drawSmcMarks(L, from, to, yOf) {
+  const run = smcRun();
+  if (!run) return;
+  const cx = (i) => xOf(i, L) + view.barW / 2;
+  const seen = (a, b) => b >= from && a <= to;
+  const line = (x0, y0, x1, y1, color, dash) => {
+    ctx.strokeStyle = color;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+  const text = (t, x, y, color, px, below) => {
+    ctx.font = `${px}px ${MONO}`;
+    ctx.textBaseline = below ? "top" : "bottom";
+    ctx.fillStyle = color;
+    ctx.fillText(t, x, below ? y + 2 : y - 1);
+  };
+  ctx.lineWidth = 1;
+  ctx.textAlign = "center";
+  for (const s of run.structures) {
+    if (!prefs.smc[s.kind] || !seen(s.idx, s.at)) continue;
+    const internal = s.kind === "internal";
+    const color = s.bias > 0 ? SMC_C.bull : SMC_C.bear;
+    const y = Math.round(yOf(s.level)) + 0.5;
+    line(cx(s.idx), y, cx(s.at), y, color, internal ? [3, 3] : []);
+    // Squeezed bars keep the lines; only the swing labels stay readable there.
+    if (!internal || view.barW >= 4) text(s.tag, (cx(s.idx) + cx(s.at)) / 2, y, color, internal ? 9 : 10, s.bias < 0);
+  }
+  if (prefs.smc.eq) {
+    for (const e of run.eqs) {
+      if (!seen(e.prevIdx, e.idx)) continue;
+      const color = e.side === "high" ? SMC_C.bear : SMC_C.bull;
+      line(cx(e.prevIdx), yOf(e.prev), cx(e.idx), yOf(e.level), color, [1, 3]);
+      text(e.side === "high" ? "EQH" : "EQL", (cx(e.prevIdx) + cx(e.idx)) / 2, yOf(e.side === "high" ? Math.max(e.prev, e.level) : Math.min(e.prev, e.level)), color, 9, e.side === "low");
+    }
+  }
+  if (prefs.smc.hl) {
+    const tr = run.final.trailing;
+    ctx.textAlign = "right";
+    for (const [level, idx, label, color, below] of [
+      [tr.top, tr.topIdx, tr.high, SMC_C.bear, false],
+      [tr.bottom, tr.bottomIdx, tr.low, SMC_C.bull, true],
+    ]) {
+      if (!Number.isFinite(level) || idx < 0) continue;
+      const x0 = Math.max(0, cx(idx));
+      if (x0 >= L.plotW) continue;
+      const y = Math.round(yOf(level)) + 0.5;
+      line(x0, y, L.plotW, y, color, []);
+      text(label, L.plotW - 6, y, color, 10, below);
+    }
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+}
+
+// MACD under the chart: histogram brighter while it grows away from zero, MACD and signal lines.
+function drawMacd(L, P, from, to) {
+  const m = macdSeries();
+  let lo = 0;
+  let hi = 0;
+  for (let i = from; i <= to; i++) {
+    for (const v of [m.macd[i], m.signal[i], m.hist[i]]) {
+      if (v == null) continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+  }
+  drawPaneLabel(P);
+  ctx.textBaseline = "middle";
+  const pad = (hi - lo) * 0.1 || 1;
+  lo -= pad;
+  hi += pad;
+  const top = P.y + 22;
+  const h = P.h - 28;
+  const yOf = (v) => top + ((hi - v) / (hi - lo)) * h;
+  P.yOf = yOf;
+  P.vOf = (y) => hi - ((y - top) / h) * (hi - lo);
+  P.fmt = fmtOsc;
+  const zero = Math.round(yOf(0)) + 0.5;
+  ctx.strokeStyle = C.grid;
+  ctx.beginPath();
+  ctx.moveTo(0, zero);
+  ctx.lineTo(L.plotW, zero);
+  ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, P.y, L.plotW, P.h);
+  ctx.clip();
+  const w = Math.max(1, view.barW * 0.7);
+  for (let i = from; i <= to; i++) {
+    const v = m.hist[i];
+    if (v == null) continue;
+    const prev = m.hist[i - 1];
+    const growing = prev == null || Math.abs(v) >= Math.abs(prev);
+    ctx.fillStyle = `rgba(${v >= 0 ? BUY_RGB : SELL_RGB},${growing ? 0.8 : 0.38})`;
+    const y = yOf(v);
+    ctx.fillRect(xOf(i, L) + (view.barW - w) / 2, Math.min(y, zero), w, Math.max(1, Math.abs(y - zero)));
+  }
+  for (const [key, color] of [["macd", MACD_C.line], ["signal", MACD_C.signal]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    let started = false;
+    for (let i = from; i <= to; i++) {
+      const v = m[key][i];
+      if (v == null) continue;
+      const x = xOf(i, L) + view.barW / 2;
+      if (started) ctx.lineTo(x, yOf(v));
+      else (ctx.moveTo(x, yOf(v)), (started = true));
+    }
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.restore();
+  ctx.fillStyle = C.muted;
+  ctx.font = `11px ${MONO}`;
+  ctx.fillText(fmtOsc(hi - pad), L.plotW + 8, yOf(hi - pad));
+  ctx.fillText(fmtOsc(lo + pad), L.plotW + 8, yOf(lo + pad));
+  ctx.strokeStyle = C.line;
+  ctx.beginPath();
+  ctx.moveTo(0, P.y + P.h + 0.5);
+  ctx.lineTo(size.w, P.y + P.h + 0.5);
+  ctx.stroke();
 }
 
 function drawLevels(L, from, to, yOf) {
@@ -2032,6 +2292,11 @@ function paneValue(id, b) {
       return b.imb != null ? (b.imb >= 0 ? "+" : "") + b.imb.toFixed(2) : "";
     case "liq":
       return b.liq ? `多 ${fmtVol(b.liq.long.usd)}  空 ${fmtVol(b.liq.short.usd)}` : "";
+    case "macd": {
+      const m = macdSeries();
+      const i = barIndex.get(b.t) ?? -1;
+      return m.macd[i] != null && m.signal[i] != null ? `MACD ${fmtOsc(m.macd[i])}  訊號 ${fmtOsc(m.signal[i])}  柱 ${fmtOsc(m.hist[i])}` : "";
+    }
     default:
       return "";
   }
@@ -2177,7 +2442,7 @@ const legendKept = new Set();
 document.addEventListener("pointerdown", (e) => {
   for (const row of legend.root?.querySelectorAll(".is-picking") ?? []) if (!row.contains(e.target)) row.closeSlider?.();
 });
-const OVERLAY_SHORT = { profile: "成交量分布", heat: "熱力圖", prints: "大單", vwap: "VWAP", levels: "前日關鍵位", liqmark: "爆倉標記", events: "事件", lmap: "爆倉地圖", dom: "即時掛單", stack: "連續失衡", dprofile: "Delta 分布" };
+const OVERLAY_SHORT = { profile: "成交量分布", heat: "熱力圖", prints: "大單", vwap: "VWAP", levels: "前日關鍵位", liqmark: "爆倉標記", events: "事件", lmap: "爆倉地圖", dom: "即時掛單", stack: "連續失衡", dprofile: "Delta 分布", ema: "EMA", smc: "SMC" };
 const EYE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const GEAR = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 
@@ -2209,6 +2474,22 @@ function legendValue(id) {
         ...(liqSide?.up ? [[`↑ ${fmtPrice(Math.round(liqSide.up.price))} ${fmtVol(liqSide.up.usd)}`, "up"]] : []),
         ...(liqSide?.down ? [[`↓ ${fmtPrice(Math.round(liqSide.down.price))} ${fmtVol(liqSide.down.usd)}`, "down"]] : []),
       ];
+    case "ema": {
+      const series = emaSeries();
+      const i = b ? barIndex.get(b.t) ?? -1 : -1;
+      return prefs.ema.map((p, k) => {
+        const v = series.get(p)?.[i];
+        return [`${p} ${v != null ? fmtPrice(v) : "—"}`, `ema${k % EMA_COLORS.length}`];
+      });
+    }
+    case "smc": {
+      const t = smcRun()?.final.trend;
+      if (!t) return [];
+      const side = (v) => (v > 0 ? ["多", "up"] : v < 0 ? ["空", "down"] : ["—", ""]);
+      const [sw, swc] = side(t.swing);
+      const [inn, inc] = side(t.internal);
+      return [[`波段 ${sw}`, swc], [`內部 ${inn}`, inc]];
+    }
     default:
       return [];
   }
@@ -3474,8 +3755,53 @@ function indicatorChanged(id) {
     loadEvents();
   }
 }
+// Settings under a study's switch, shown while it is on (syncStudyControls).
+const studyControls = new Map();
+function studySettings(id) {
+  const box = document.createElement("div");
+  box.className = "ind-sub";
+  if (id === "ema") {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.value = prefs.ema.join(", ");
+    input.setAttribute("aria-label", "EMA 週期，用逗號分隔，最多四條");
+    input.addEventListener("change", () => {
+      prefs.ema = parsePeriods(input.value);
+      input.value = prefs.ema.join(", ");
+      savePrefs();
+      redraw();
+    });
+    label.append("週期", input);
+    box.append(label);
+  } else {
+    for (const [part, text] of SMC_PARTS) {
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = prefs.smc[part];
+      check.addEventListener("change", () => {
+        prefs.smc[part] = check.checked;
+        savePrefs();
+        redraw();
+      });
+      const label = document.createElement("label");
+      label.className = "check";
+      label.append(check, text);
+      box.append(label);
+    }
+    const note = document.createElement("small");
+    note.textContent = "依 LuxAlgo 指標的預設規則，只算已收盤的 K 棒";
+    box.append(note);
+  }
+  studyControls.set(id, box);
+  return box;
+}
+function syncStudyControls() {
+  for (const [id, box] of studyControls) box.hidden = !on(id);
+}
 function buildIndicatorPanel() {
-  for (const [id, where, label] of INDICATORS) {
+  for (const [id, where, label, , group] of INDICATORS) {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = on(id);
@@ -3484,10 +3810,21 @@ function buildIndicatorPanel() {
     const row = document.createElement("label");
     row.className = "check";
     row.append(box, label);
-    $(`ind-${where}`).append(row);
+    $(`ind-${group ?? where}`).append(row);
+    if (id === "ema" || id === "smc") $(`ind-${group ?? where}`).append(studySettings(id));
   }
+  syncStudyControls();
   // Tapping anywhere else closes the menu, which covers most of a phone screen.
   const menu = document.querySelector(".ind");
+  // On narrower desktops the four columns would run past the window; slide the panel left to fit.
+  const panel = menu.querySelector(".ind-panel");
+  menu.addEventListener("toggle", () => {
+    panel.style.left = "";
+    if (!menu.open || getComputedStyle(panel).position !== "absolute") return;
+    const r = panel.getBoundingClientRect();
+    const over = r.right - (document.documentElement.clientWidth - 8);
+    if (over > 0) panel.style.left = `${-Math.min(over, r.left - 8)}px`;
+  });
   document.addEventListener("pointerdown", (e) => {
     if (menu.open && !menu.contains(e.target)) menu.open = false;
   });
