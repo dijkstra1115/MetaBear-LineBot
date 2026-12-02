@@ -1,36 +1,36 @@
 {
-  "trades": 26,
+  "trades": 28,
   "samplesPerTrade": 40,
   "totals": {
     "sweep": {
-      "labelled": 21,
-      "found": 14,
-      "baseRate": 0.515
+      "labelled": 22,
+      "found": 15,
+      "baseRate": 0.53
     },
     "eq": {
       "labelled": 7,
       "found": 0,
-      "baseRate": 0.057
+      "baseRate": 0.067
     },
     "ob": {
-      "labelled": 16,
+      "labelled": 17,
       "found": 12,
-      "baseRate": 0.182
+      "baseRate": 0.196
     },
     "obOverlap": {
       "labelled": 7,
       "found": 2,
-      "baseRate": 0.033
+      "baseRate": 0.043
     },
     "fvg": {
       "labelled": 6,
       "found": 3,
-      "baseRate": 0.09
+      "baseRate": 0.097
     },
     "absorb": {
-      "labelled": 4,
+      "labelled": 5,
       "found": 2,
-      "baseRate": 0.268
+      "baseRate": 0.263
     }
   }
 }

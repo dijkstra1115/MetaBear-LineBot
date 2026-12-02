@@ -48,7 +48,8 @@ for (const t of trades) {
   if (t.logic.length) {
     for (const l of t.logic) {
       const after = t.posted && l.t > t.posted ? "，開單後貼" : t.posted ? "，開單前貼" : "";
-      out.push(`**開單邏輯**（分析群 ${when(l.t)}，${MATCH[l.match]}${after}）`, "", quote(l.text), "");
+      if (l.source === "owner") out.push(`**開單邏輯**（本人整理，${l.t.slice(0, 10)}）`, "", quote(l.text), "");
+      else out.push(`**開單邏輯**（分析群 ${when(l.t)}，${MATCH[l.match]}${after}）`, "", quote(l.text), "");
     }
   } else if (t.kind === "own" && t.status !== "cancelled") out.push("⚠ 沒有找到開單邏輯", "");
   if (t.issues.length) out.push("**待確認**", "", ...t.issues.map((i) => `- ${i}`), "");

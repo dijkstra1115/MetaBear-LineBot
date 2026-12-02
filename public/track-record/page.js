@@ -48,10 +48,11 @@ function render(card) {
     logic = el(
       "section",
       {},
-      el("h3", {}, "開單邏輯", el("small", {}, "分析群原文")),
+      el("h3", {}, "開單邏輯", el("small", {}, card.logic.some((l) => l.source === "owner") ? "分析群原文與本人整理" : "分析群原文")),
       ...card.logic.map((l) => {
         const lt = at(l.t);
-        const when = lt > posted ? `開單後 ${taipei(lt)} 補充` : `${taipei(lt)} 開單前`;
+        // The owner's own notes were written long after the trade, so their date says nothing about timing.
+        const when = l.source === "owner" ? "本人整理的開單理由" : lt > posted ? `開單後 ${taipei(lt)} 補充` : `${taipei(lt)} 開單前`;
         return el("blockquote", { class: "tr-quote" }, el("span", { class: "tr-meta" }, `${when}${MATCH[l.match] ?? ""}`), l.text);
       }),
       ...(card.marks?.lines.length ? [el("div", { class: "tr-facts" }, ...marksOf(card))] : []),
