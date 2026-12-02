@@ -2,78 +2,38 @@
   "about": "Written by scripts/track-record/analyze-setups.mjs. After-the-fact chart checks, not trade reasons.",
   "validation": {
     "sweep": {
-      "labelled": 21,
-      "found": 14,
-      "baseRate": 0.515
+      "labelled": 22,
+      "found": 15,
+      "baseRate": 0.53
     },
     "eq": {
       "labelled": 7,
       "found": 0,
-      "baseRate": 0.057
+      "baseRate": 0.067
     },
     "ob": {
-      "labelled": 16,
+      "labelled": 17,
       "found": 12,
-      "baseRate": 0.182
+      "baseRate": 0.196
     },
     "obOverlap": {
       "labelled": 7,
       "found": 2,
-      "baseRate": 0.033
+      "baseRate": 0.043
     },
     "fvg": {
       "labelled": 6,
       "found": 3,
-      "baseRate": 0.09
+      "baseRate": 0.097
     },
     "absorb": {
-      "labelled": 4,
+      "labelled": 5,
       "found": 2,
-      "baseRate": 0.268
+      "baseRate": 0.263
     }
   },
-  "validatedTrades": 26,
+  "validatedTrades": 28,
   "trades": {
-    "2025-11-02-eth-long": {
-      "zones": [
-        {
-          "kind": "ob",
-          "tf": 5,
-          "lo": 3834.47,
-          "hi": 3839.3,
-          "t": 1761962700000
-        },
-        {
-          "kind": "fvg",
-          "tf": 5,
-          "lo": 3823.44,
-          "hi": 3855.08,
-          "t": 1761935700000
-        },
-        {
-          "kind": "ob",
-          "tf": 15,
-          "lo": 3834.47,
-          "hi": 3844.16,
-          "t": 1761962400000
-        },
-        {
-          "kind": "fvg",
-          "tf": 15,
-          "lo": 3828.75,
-          "hi": 3843,
-          "t": 1761935400000
-        }
-      ],
-      "lines": [
-        "5m 看漲訂單塊 3,834.47～3,839.3（11/01 10:05 那根 K 棒）",
-        "5m 看漲 FVG 3,823.44～3,855.08（11/01 02:35 那根 K 棒留下的缺口）",
-        "15m 看漲訂單塊 3,834.47～3,844.16（11/01 10:00 那根 K 棒）",
-        "15m 看漲 FVG 3,828.75～3,843（11/01 02:30 那根 K 棒留下的缺口）"
-      ],
-      "overlap": "5m、15m 的訂單塊在進場價重疊。",
-      "historyDays": 12
-    },
     "2025-11-06-eth-long": {
       "zones": [
         {
@@ -214,22 +174,6 @@
         "1h 看漲訂單塊 4,189.52～4,210.67（12/09 22:00 那根 K 棒）"
       ],
       "overlap": "5m、1h 的訂單塊在進場價重疊。",
-      "historyDays": 12
-    },
-    "2026-01-14-gold-long": {
-      "zones": [
-        {
-          "kind": "ob",
-          "tf": 1,
-          "lo": 4622.04,
-          "hi": 4625.26,
-          "t": 1768379220000
-        }
-      ],
-      "lines": [
-        "1m 看漲訂單塊 4,622.04～4,625.26（16:27 那根 K 棒）"
-      ],
-      "overlap": null,
       "historyDays": 12
     },
     "2026-01-16-gold-short": {
@@ -597,6 +541,22 @@
         "5m 看跌訂單塊 4,215.58～4,219.6：進場價在區域內",
         "15m 看跌 FVG：程式在進場價到停損之間沒有找到。",
         "1m 獵取 14:43 的高點 4,217.31（14:52 掃過後收回）"
+      ],
+      "historyDays": 12
+    },
+    "2025-12-09-gold-short": {
+      "zones": [
+        {
+          "kind": "ob",
+          "tf": 5,
+          "t": 1765203600000,
+          "lo": 4208.75,
+          "hi": 4211.68
+        }
+      ],
+      "lines": [
+        "5m 獵取流動性：程式沒有找到進場前被掃過又收回的高點。",
+        "5m 看跌訂單塊 4,208.75～4,211.68：進場價在區域下方 0.5R"
       ],
       "historyDays": 12
     },

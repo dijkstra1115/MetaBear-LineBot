@@ -102,3 +102,7 @@ node scripts/track-record/build-cards.mjs        # again, to put the analysis on
   saved with `fetch-bingx.mjs --before 288 --only GOLD|ETH` and cannot be fetched again once
   BingX drops them. A card notes when fewer than 5 days were available.
 - The LuxAlgo indicator is CC BY-NC-SA 4.0; `smc.mjs` credits it.
+
+## 當時的截圖（本人整理）
+
+[screenshots/](screenshots/) 是站長 2026-12-03 在 LINE 整理用聊天室貼的原圖（TradingView 手機截圖與一張 Footprint），檔名是卡片 id 加序號（`2025-12-16-gold-short-1.jpg`），共 17 筆 27 張。聊天室已預定刪除，這裡是唯一的副本。同時整理的文字邏輯已寫進 trades.json（`"source": "owner"`）。網站目前還沒有顯示這些圖。

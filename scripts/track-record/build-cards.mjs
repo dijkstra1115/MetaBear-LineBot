@@ -109,7 +109,7 @@ for (const file of (await readdir(casesDir)).filter((f) => /^t-.*\.json$/.test(f
     fills: (p.fills ?? []).map(({ t, price, size, kind }) => ({ t, price, size, kind })),
     exit,
     timeline: trade.timeline.map(({ t, text }) => ({ t, text })),
-    logic: logic.map(({ t, match, text }) => ({ t, match, text })),
+    logic: logic.map(({ t, match, source, text }) => ({ t, match, ...(source ? { source } : {}), text })),
     facts: logic.length ? [] : factsOf(rows, p),
     analysis: logic.length ? null : (setups.trades[trade.id] ?? null),
     marks: logic.length ? (setups.logic?.[trade.id] ?? null) : null,
