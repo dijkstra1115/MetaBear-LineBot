@@ -34,6 +34,7 @@ import {
   parseTrades,
   takerTotals,
 } from "../../public/lab/orderflow/bybit.js";
+import { zipEntry } from "./zip";
 
 export interface OrderflowEnv {
   /** Set by scripts/shared-modules.mjs at deploy: which public/ modules this Worker bundled. */
@@ -122,21 +123,6 @@ const iso = (t: number) => new Date(t).toISOString();
 /** Last price over the index price, minus 1 (0.0005 = 0.05 % above spot), or null without both. */
 export const premiumOf = (price: number, index: number | undefined) => (price > 0 && index && index > 0 ? Math.round((price / index - 1) * 1e6) / 1e6 : null);
 
-// The one file in a zip archive, inflated as a stream. Sizes come from the central directory, since
-// entries may carry a data descriptor with zero sizes in their local header.
-function zipEntry(buf: ArrayBuffer): ReadableStream<Uint8Array> {
-  const v = new DataView(buf);
-  let eocd = buf.byteLength - 22;
-  while (eocd >= 0 && v.getUint32(eocd, true) !== 0x06054b50) eocd--;
-  if (eocd < 0) throw new Error("not a zip archive");
-  const cd = v.getUint32(eocd + 16, true);
-  const method = v.getUint16(cd + 10, true);
-  const size = v.getUint32(cd + 20, true);
-  const local = v.getUint32(cd + 42, true);
-  const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
-  const data = new Blob([new Uint8Array(buf, start, size)]).stream();
-  return method === 0 ? data : data.pipeThrough(new DecompressionStream("deflate-raw"));
-}
 // A stalled archive download must not hold up the alarm that also persists the live minutes.
 const within = <T>(p: Promise<T>, ms: number, what: string) =>
   new Promise<T>((resolve, reject) => {
@@ -997,7 +983,7 @@ export class Collector extends DurableObject<OrderflowEnv> {
     }
     let body: ReadableStream<Uint8Array>;
     try {
-      body = source.zip ? zipEntry(await within(res.arrayBuffer(), 60_000, "download")) : res.body.pipeThrough(new DecompressionStream("gzip"));
+      body = source.zip ? await within(zipEntry(res.body), 30_000, "zip header") : res.body.pipeThrough(new DecompressionStream("gzip"));
     } catch (err) {
       this.archiveFailed(day, `${err}`);
       return null;
