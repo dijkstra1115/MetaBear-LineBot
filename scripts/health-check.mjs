@@ -33,6 +33,9 @@ const INCLUDED = {
   "Queues - Standard operations": { included: 1e6, perUnit: 0.4 / 1e6 },
   "R2 Storage Class A Operations": { included: 1e6, perUnit: 4.5 / 1e6 },
   "R2 Storage Class B Operations": { included: 10e6, perUnit: 0.36 / 1e6 },
+  // Workers Logs moved to Observability pricing on 2026-12-01 (GB and GB-month).
+  "Observability Ingestion": { included: 50, perUnit: 0.25 },
+  "Observability Storage": { included: 10, perUnit: 0.1 },
 };
 
 const args = new Set(process.argv.slice(2));
