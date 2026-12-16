@@ -910,6 +910,69 @@ test("every accepted UID wording registers its digits, and UID questions do not"
   assert.equal((await getCustomer(asker)).account, null);
 });
 
+test("a mistyped UID can be replaced after confirmation while nothing is verified", async () => {
+  const user = "U" + crypto.randomUUID().replaceAll("-", "");
+  const say = (text: string) => webhook([event(text, user)]);
+  const account = async () => (await getCustomer(user)).account;
+  await say("UID70000001");
+  await say("打錯UID了 正確的是70000002");
+  assert.match(String(calls.at(-1)!.messages[0].text), /70000001，要改成 70000002/);
+  assert.equal((await account()).uid, "70000001");
+  await say("UID 70000002");
+  assert.equal((await account()).uid, "70000001", "no overwrite without the confirm button");
+  await say("更換 UID 70000001 70000002");
+  assert.match(String(calls.at(-1)!.messages[0].text), /已登記 BingX UID：70000002/);
+  assert.equal((await account()).uid, "70000002");
+
+  await say("更換 UID 70000001 70000003");
+  assert.equal((await account()).uid, "70000002", "a stale button only asks again");
+  assert.match(String(calls.at(-1)!.messages[0].text), /70000002，要改成 70000003/);
+
+  await say("更換 UID 70000002 70000003");
+  assert.equal((await account()).uid, "70000003");
+  await say("更換 UID 70000003 70000004");
+  assert.equal((await account()).uid, "70000003", "self-service corrections are limited");
+  assert.match(String(calls.at(-1)!.messages[0].text), /已通知客服/);
+  assert.ok(await activeSupportCase(db, user));
+});
+
+test("a verified UID cannot be replaced from LINE and opens a support case", async () => {
+  for (const column of ["referral_status", "deposit_status"]) {
+    const user = "U" + crypto.randomUUID().replaceAll("-", "");
+    const uid = column === "referral_status" ? "71000001" : "71000002";
+    await webhook([event(`UID ${uid}`, user)]);
+    await db
+      .prepare(`UPDATE exchange_accounts SET ${column}='verified' WHERE line_user_id=?`)
+      .bind(user)
+      .run();
+    await webhook([event(`更換 UID ${uid} 71000009`, user)]);
+    assert.equal((await getCustomer(user)).account.uid, uid);
+    assert.match(String(calls.at(-1)!.messages[0].text), /無法自助更改，已通知客服/);
+    assert.ok(await activeSupportCase(db, user));
+  }
+});
+
+test("a UID registered to someone else opens a support case", async () => {
+  const owner = "U" + crypto.randomUUID().replaceAll("-", "");
+  const other = "U" + crypto.randomUUID().replaceAll("-", "");
+  await webhook([event("UID 72000001", owner)]);
+  await webhook([event("UID 72000001", other)]);
+  assert.equal((await getCustomer(other)).account, null);
+  assert.ok(await activeSupportCase(db, other));
+});
+
+test("loosely worded UIDs are offered for confirmation and never written directly", async () => {
+  for (const text of ["UID 7300 0001", "UID 73000001 謝謝", "UID是：73000001", "UID=73000001", "ＵＩＤ ７３００００01", "你好 UID 73000001", "UID 73000001\n麻煩了"]) {
+    const user = "U" + crypto.randomUUID().replaceAll("-", "");
+    await webhook([event(text, user)]);
+    assert.match(String(calls.at(-1)!.messages[0].text), /要將 BingX UID 73000001 登記/, text);
+    assert.equal((await getCustomer(user)).account, null, text);
+  }
+  const user = "U" + crypto.randomUUID().replaceAll("-", "");
+  await webhook([event("UID", user)]);
+  assert.match(String(calls.at(-1)!.messages[0].text), /請把數字和 UID 一起傳/);
+});
+
 test("stickers get a short menu reply and teaching images do not auto-create support", async () => {
   const user = "U" + crypto.randomUUID().replaceAll("-", "");
   const media = (type: string) => ({

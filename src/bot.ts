@@ -118,6 +118,55 @@ async function alertCommand(db: D1Database, env: Env, userId: string, text: stri
   return null;
 }
 
+const MAX_UID_CORRECTIONS = 2;
+
+// A UID inside a message the strict command does not accept ("打錯UID了 正確的是 1234567",
+// "UID=1234567"). Only offered back for confirmation, never written directly.
+function looseUid(text: string): string | null {
+  if (!/UID/i.test(text)) return null;
+  const runs = text.replace(/(?<=\d)[ -]+(?=\d)/g, "").match(/\d+/g);
+  return runs?.length === 1 && /^\d{7,30}$/.test(runs[0]) ? runs[0] : null;
+}
+
+// Members fix their own typo only while nothing has been verified or sent for the old UID, and
+// only a few times, so the eligibility check cannot be used to try other people's UIDs.
+async function canCorrectUid(db: D1Database, userId: string, account: Account, stage: string) {
+  if (stage === "joined" || account.referral_status === "verified" || account.deposit_status === "verified")
+    return false;
+  const row = await db
+    .prepare(
+      `SELECT (SELECT count(*) FROM audit_log WHERE line_user_id=?1 AND action='uid.corrected') AS corrections,
+        EXISTS(SELECT 1 FROM vip_deliveries WHERE line_user_id=?1 AND status<>'cancelled') AS invited`,
+    )
+    .bind(userId)
+    .first<{ corrections: number; invited: number }>();
+  return !row!.invited && row!.corrections < MAX_UID_CORRECTIONS;
+}
+
+async function replaceUid(db: D1Database, userId: string, from: string, to: string) {
+  const replaced = "EXISTS(SELECT 1 FROM exchange_accounts WHERE line_user_id=?1 AND exchange='bingx' AND uid=?2)";
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE exchange_accounts SET uid=?2,referral_status='pending',deposit_status='pending',verified_at=NULL,verification_note='',deposit_note='' WHERE line_user_id=?1 AND exchange='bingx' AND uid=?3 AND referral_status<>'verified' AND deposit_status<>'verified'",
+      )
+      .bind(userId, to, from),
+    db
+      .prepare(
+        `UPDATE crm_jobs SET status='cancelled',finished_at=?3 WHERE line_user_id=?1 AND uid<>?2 AND status IN ('pending','running') AND ${replaced}`,
+      )
+      .bind(userId, to, now()),
+    db
+      .prepare(`DELETE FROM exchange_snapshots WHERE line_user_id=?1 AND uid<>?2 AND ${replaced}`)
+      .bind(userId, to),
+    db
+      .prepare(
+        `INSERT INTO audit_log(line_user_id,action,detail) SELECT ?1,'uid.corrected',?3 WHERE ${replaced}`,
+      )
+      .bind(userId, to, JSON.stringify({ from, to })),
+  ]);
+}
+
 async function handoff(
   env: Env,
   userId: string,
@@ -441,31 +490,32 @@ async function respondBase(
   const uidCommand = text.match(
     /^(?:我的\s*)?(?:BingX\s*(?:的\s*)?)?UID\s*(?:[:：]\s*(.*)|(?:是\s*)?(\d.*))?$/i,
   );
-  if (uidCommand) {
-    const uid = (uidCommand[1] ?? uidCommand[2] ?? "").trim();
-    if (!/^\d{4,30}$/.test(uid))
-      return [
-        reply(
-          "UID 請保留原始數字，不要加空格。格式：UID 123456789。請勿填寫 LINE ID 或信箱。",
-        ),
-      ];
+  const replacement = /^更換 UID (\d{4,30}) (\d{4,30})$/.exec(text);
+  const typed = (uidCommand?.[1] ?? uidCommand?.[2] ?? "").trim();
+  const exact = replacement?.[2] ?? (/^\d{4,30}$/.test(typed) ? typed : null);
+  const uid = exact ?? looseUid(text.normalize("NFKC"));
+  if (uidCommand && !uid)
+    return [
+      reply(
+        typed
+          ? "UID 請保留原始數字，不要加空格。格式：UID 123456789。請勿填寫 LINE ID 或信箱。"
+          : "請把數字和 UID 一起傳，例如：UID 123456789。UID 可以在 BingX 個人資料頁複製。",
+      ),
+    ];
+  if (uid) {
     const existing = await db
       .prepare(
         "SELECT * FROM exchange_accounts WHERE line_user_id=? AND exchange=?",
       )
       .bind(userId, "bingx")
       .first<Account>();
-    if (existing && existing.uid !== uid) {
-      await db
-        .prepare(
-          "UPDATE customers SET support_requested=1 WHERE line_user_id=?",
-        )
-        .bind(userId)
-        .run();
+    const changing = existing && existing.uid !== uid ? existing : null;
+    if (changing && !(await canCorrectUid(db, userId, changing, customer.stage))) {
+      await requestSupport(env, userId, eventId);
       return [
         reply(
-          "你已登記其他 UID。為避免覆蓋已核實的資料，已標記由小幫手協助更正。",
-          [command("人工協助"), command("我的進度"), command("選單")],
+          `你目前登記的 UID 是 ${changing.uid}，這筆無法自助更改，已通知客服協助更正。請直接在這裡留下正確的 UID，等客服回覆即可。`,
+          [command("我的進度"), command("選單")],
         ),
       ];
     }
@@ -475,13 +525,36 @@ async function respondBase(
       )
       .bind("bingx", uid)
       .first<{ line_user_id: string }>();
-    if (collision && collision.line_user_id !== userId)
+    if (collision && collision.line_user_id !== userId) {
+      await requestSupport(env, userId, eventId);
       return [
-        reply("這個 UID 暫時無法登記，請選「人工協助」核對。", [
-          command("人工協助"),
+        reply("這個 UID 暫時無法登記，已通知客服協助核對。", [
+          command("我的進度"),
+          command("選單"),
+        ]),
+      ];
+    }
+    if (changing && !(replacement?.[1] === changing.uid))
+      return [
+        reply(
+          `你目前登記的 BingX UID 是 ${changing.uid}，要改成 ${uid} 嗎？確認後會用新的 UID 重新查詢資格。`,
+          [
+            command("是，更換 UID", `更換 UID ${changing.uid} ${uid}`),
+            command("人工協助"),
+            command("選單"),
+          ],
+        ),
+      ];
+    if (!changing && !(exact && uidCommand))
+      return [
+        reply(`要將 BingX UID ${uid} 登記到這個 LINE 帳號嗎？確認後才會寫入。`, [
+          command("是，登記此 UID", `UID ${uid}`),
+          command("不是這題"),
+          command("選單"),
         ]),
       ];
     try {
+      if (changing) await replaceUid(db, userId, changing.uid, uid);
       await db.batch([
         db
           .prepare(
@@ -561,7 +634,7 @@ async function respondBase(
             : snapshot.reasons.join("；");
       return [
         reply(
-          `${detail}${pending ? "\n已排入查詢，稍後可再查看。" : ""}\nVIP 邀請：${vip?.status === "accepted" ? "LINE 已接受發送（不代表已入群）" : customer.stage === "joined" ? "已確認入群" : "通過後自動安排"}\n\n入金條件：60 日內累計入金 200 USDT（不含內部轉帳）。`,
+          `登記的 UID：${account.uid}\n${detail}${pending ? "\n已排入查詢，稍後可再查看。" : ""}\nVIP 邀請：${vip?.status === "accepted" ? "LINE 已接受發送（不代表已入群）" : customer.stage === "joined" ? "已確認入群" : "通過後自動安排"}\n\n入金條件：60 日內累計入金 200 USDT（不含內部轉帳）。`,
           [command("重新查詢"), command("人工協助"), command("選單")],
         ),
       ];
