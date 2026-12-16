@@ -462,7 +462,7 @@ async function openCustomer(id) {
     );
   }
   if (!$("#customer-dialog").open) $("#customer-dialog").showModal();
-  await window.CrmAutomation.customer(id, data.account?.uid);
+  await window.CrmAutomation.customer(id, data.account?.uid, data.customer.stage);
 }
 $("#close-detail").onclick = () => $("#customer-dialog").close();
 $("#customer-form").addEventListener("submit", async (e) => {

@@ -865,7 +865,7 @@ export async function automationApi(
     return json({ ok: true }, 202);
   }
   const match = path.match(
-    /^\/api\/automation\/customers\/(U[a-f0-9]{32})(?:\/(sync|joined))?$/i,
+    /^\/api\/automation\/customers\/(U[a-f0-9]{32})(?:\/(sync|joined|grant))?$/i,
   );
   if (match) {
     const id = match[1],
@@ -908,6 +908,26 @@ export async function automationApi(
           JSON.stringify({ actor, uid: account.uid, note }),
         ),
       ]);
+      return json({ ok: true });
+    }
+    // Staff exception for members the BingX rule cannot see, such as earlier VIP members whose
+    // deposit is older than 60 days. It grants what "joined" grants and sends nothing.
+    if (request.method === "POST" && match[2] === "grant") {
+      const data = await readJson(request);
+      if (data.uid !== account.uid)
+        throw new HttpError(409, "UID 已變更，請重新載入後再操作");
+      const note = textField(data.note, 500);
+      if (!note) throw new HttpError(400, "請填寫人工開通的理由");
+      const [update] = await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE customers SET stage='joined',updated_at=? WHERE line_user_id=? AND blocked=0 AND stage<>'joined'",
+        ).bind(now(), id),
+        env.DB.prepare(
+          "INSERT INTO audit_log(line_user_id,action,detail) SELECT ?,'vip.manual_grant',? WHERE changes()>0",
+        ).bind(id, JSON.stringify({ actor, uid: account.uid, note })),
+      ]);
+      if (!update.meta.changes)
+        throw new HttpError(409, "這位用戶已入群或已封鎖，未變更");
       return json({ ok: true });
     }
   }

@@ -93,7 +93,7 @@
         : el("p", "目前沒有同步工作", "empty"),
     );
   }
-  async function customer(id, uid) {
+  async function customer(id, uid, stage) {
     const data = await api("/api/automation/customers/" + id);
     if (detailId !== id) return;
     const root = $("#crm-customer");
@@ -113,14 +113,14 @@
           body: "{}",
         });
         toast("已排入同步；稍後點「更新資料」查看結果");
-        await customer(id, uid);
+        await customer(id, uid, stage);
       } finally {
         sync.disabled = false;
       }
     });
     const refreshButton = el("button", "更新資料 ↻", "quiet");
     refreshButton.type = "button";
-    refreshButton.onclick = run(() => customer(id, uid));
+    refreshButton.onclick = run(() => customer(id, uid, stage));
     actions.append(sync, refreshButton);
     root.append(actions);
     const s = data.snapshot,
@@ -285,6 +285,37 @@
         }
       });
       root.append(note, joined);
+    }
+    if (stage !== "joined") {
+      const reason = el("input");
+      reason.placeholder = "人工開通理由，例如：之前已加入 VIP";
+      reason.maxLength = 500;
+      reason.setAttribute("aria-label", "人工開通理由");
+      const grant = el("button", "人工開通", "secondary");
+      grant.type = "button";
+      grant.onclick = run(async () => {
+        if (!reason.value.trim()) return toast("請先填寫人工開通的理由");
+        if (!confirm("不檢查入金條件，直接標記為已入群並開放關鍵位提醒。確定？"))
+          return;
+        grant.disabled = true;
+        try {
+          await api("/api/automation/customers/" + id + "/grant", {
+            method: "POST",
+            body: JSON.stringify({ uid, note: reason.value }),
+          });
+          await openCustomer(id);
+          await refresh();
+          toast("已人工開通");
+        } finally {
+          grant.disabled = false;
+        }
+      });
+      root.append(
+        el("h4", "人工開通"),
+        el("p", "給不符合自動審核、但你確定可以開通的會員。只改會員狀態，不會傳訊息給對方。", "muted"),
+        reason,
+        grant,
+      );
     }
     if (data.jobs.length)
       root.append(

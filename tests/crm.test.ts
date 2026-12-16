@@ -973,6 +973,38 @@ test("loosely worded UIDs are offered for confirmation and never written directl
   assert.match(String(calls.at(-1)!.messages[0].text), /請把數字和 UID 一起傳/);
 });
 
+test("staff can grant membership without the deposit rule, with a reason and an audit record", async () => {
+  const user = "U" + crypto.randomUUID().replaceAll("-", "");
+  const grant = (body: unknown, auth = true) =>
+    call(`/api/automation/customers/${user}/grant`, "POST", body, auth);
+  const patch = (body: unknown) => call("/api/customers/" + user, "PATCH", body);
+  await webhook([event("UID 74000001", user)]);
+  await webhook([event("訂閱警報 BTC,ETH 全部 每天3則", user)]);
+  assert.doesNotMatch(JSON.stringify(calls.at(-1)!.messages), /已開通 LINE 關鍵位提醒/);
+  assert.equal((await grant({ uid: "74000001", note: "舊會員" }, false)).status, 401);
+  assert.equal((await grant({ uid: "74000001", note: "" })).status, 400);
+  assert.equal((await grant({ uid: "74000009", note: "舊會員" })).status, 409);
+  assert.equal((await patch({ stage: "joined" })).status, 400);
+  assert.equal((await grant({ uid: "74000001", note: "舊會員" })).status, 200);
+  const granted = await getCustomer(user);
+  assert.equal(granted.customer.stage, "joined");
+  assert.equal(granted.account.deposit_status, "pending", "no check is faked");
+  assert.equal(granted.audit.filter((a: any) => a.action === "vip.manual_grant").length, 1);
+  assert.equal((await grant({ uid: "74000001", note: "舊會員" })).status, 409);
+  await webhook([event("訂閱警報 BTC,ETH 全部 每天3則", user)]);
+  assert.match(JSON.stringify(calls.at(-1)!.messages), /已開通 LINE 關鍵位提醒/);
+  assert.equal(
+    (await patch({ stage: "joined", notes: "舊會員", account: { uid: "74000001" } })).status,
+    200,
+    "a granted profile can still be saved",
+  );
+  assert.equal(
+    (await patch({ stage: "joined", account: { uid: "74000002" } })).status,
+    400,
+    "the grant does not carry over to another UID",
+  );
+});
+
 test("stickers get a short menu reply and teaching images do not auto-create support", async () => {
   const user = "U" + crypto.randomUUID().replaceAll("-", "");
   const media = (type: string) => ({
