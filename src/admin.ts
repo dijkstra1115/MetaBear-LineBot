@@ -327,12 +327,29 @@ export async function admin(request: Request, env: Env): Promise<Response> {
           ),
         );
       }
+      // A manual grant stands in for both checks until the UID changes, so the profile stays editable.
+      const granted =
+        stage === "joined" &&
+        customer.stage === "joined" &&
+        !!account &&
+        (data.account === undefined ||
+          (data.account as Record<string, unknown>).uid === account.uid) &&
+        !!(await env.DB.prepare(
+          "SELECT 1 FROM audit_log WHERE line_user_id=? AND action='vip.manual_grant' AND json_extract(detail,'$.uid')=?",
+        )
+          .bind(id, account.uid)
+          .first());
       if (
         stage === "joined" &&
+        !granted &&
         (referral !== "verified" || deposit !== "verified")
       )
         throw new HttpError(400, "先核實推薦關係與入金門檻，才能標記已入群");
-      if (stage === "joined" && (await getTeam(env.DB)).automation_enabled) {
+      if (
+        stage === "joined" &&
+        !granted &&
+        (await getTeam(env.DB)).automation_enabled
+      ) {
         const requested = data.account as Record<string, unknown> | undefined;
         if (
           !(await eligibleSnapshot(
